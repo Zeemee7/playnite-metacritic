@@ -1,0 +1,14 @@
+# Synthetic robots.txt fixture modelled after Metacritic's published rules
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: *
+Disallow: /search
+Disallow: /signup
+Disallow: /login
+Disallow: /user
+Disallow: /jl/
+Disallow: /8264/
+Disallow: /7336/
+
+Sitemap: https://www.metacritic.com/games.xml

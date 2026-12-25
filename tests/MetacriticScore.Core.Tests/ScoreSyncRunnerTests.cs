@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using MetacriticScore.Core;
+using Xunit;
+
+namespace MetacriticScore.Core.Tests
+{
+    public class ScoreSyncRunnerTests : IDisposable
+    {
+        private readonly string directory;
+        private readonly FakeLog log = new FakeLog();
+        private readonly FakeClock clock = new FakeClock();
+
+        public ScoreSyncRunnerTests()
+        {
+            directory = Path.Combine(Path.GetTempPath(), "metacritic-score-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+        }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static PluginSettings EnabledSettings()
+        {
+            return new PluginSettings
+            {
+                OnlineLookupEnabled = true,
+                RequestIntervalSeconds = 2,
+                CacheRetentionDays = 7
+            };
+        }
+
+        private static string CreatePage(int? metascore, double? userScore)
+        {
+            var jsonLd = metascore.HasValue
+                ? "<script type=\"application/ld+json\">{\"@type\":\"VideoGame\",\"aggregateRating\":{\"name\":\"Metascore\",\"ratingValue\":" +
+                  metascore.Value +
+                  "}}</script>"
+                : string.Empty;
+            var metaBlock = metascore.HasValue
+                ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
+                  "<span data-testid=\"global-score-value\">" + metascore.Value + "</span></div>"
+                : string.Empty;
+            var userBlock = userScore.HasValue
+                ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
+                  "<span data-testid=\"global-score-value\">" + userScore.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</span></div>"
+                : string.Empty;
+            return "<html><head>" + jsonLd + "</head><body>" + metaBlock + userBlock + "</body></html>";
+        }
+
+        private sealed class TestEnvironment
+        {
+            public FakeHttpMessageHandler Handler { get; init; } = null!;
+            public ScoreCache Cache { get; init; } = null!;
+            public MetacriticClient Client { get; init; } = null!;
+            public MetacriticScoreService Service { get; init; } = null!;
+        }
+
+        private TestEnvironment CreateEnvironment(
+            Dictionary<string, HttpResponseMessage> pageResponses,
+            string? robotsContent = null)
+        {
+            var robots = robotsContent ?? TestData.LoadFixture("robots.txt");
+            var handler = new FakeHttpMessageHandler(request =>
+            {
+                if (request.RequestUri!.AbsolutePath == "/robots.txt")
+                {
+                    return HttpResponses.Html(robots);
+                }
+
+                var slug = request.RequestUri.AbsolutePath.Trim('/').Split('/').Last();
+                if (pageResponses.TryGetValue(slug, out var response))
+                {
+                    return response;
+                }
+
+                return HttpResponses.Status(HttpStatusCode.NotFound);
+            });
+            var client = new MetacriticClient(new HttpClient(handler), log, clock.Reader, clock.Delay);
+            var cache = new ScoreCache(Path.Combine(directory, "score-cache.json"), log);
+            var service = new MetacriticScoreService(client, cache, log, clock.Reader);
+            return new TestEnvironment { Handler = handler, Cache = cache, Client = client, Service = service };
+        }
+
+        private ScoreSyncRunner CreateRunner(
+            MetacriticScoreService service,
+            IGameScoreWriter writer,
+            ISyncProgress progress,
+            INotificationSink notifications)
+        {
+            return new ScoreSyncRunner(service, writer, progress, notifications, log);
+        }
+
+        [Fact]
+        public async Task RunAsync_SynchronizesGames_UpdatesProgressAndCache()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page.html")),
+                ["baldurs-gate-3"] = HttpResponses.Html(CreatePage(96, 8.9))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget>
+            {
+                new GameScoreTarget("id-1", "Balatro"),
+                new GameScoreTarget("id-2", "Baldur's Gate 3"),
+                new GameScoreTarget("id-3", "Missing Game")
+            };
+
+            var summary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(3, summary.Total);
+            Assert.Equal(3, summary.Processed);
+            Assert.Equal(2, summary.Fetched);
+            Assert.Equal(2, summary.Updated);
+            Assert.Equal(1, summary.NotFound);
+            Assert.False(summary.Stopped);
+            Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal((96, 89), (writer.Scores["id-2"].Critic, writer.Scores["id-2"].Community));
+            Assert.False(writer.Scores.ContainsKey("id-3"));
+            Assert.Equal(new[] { 3 }, progress.StartedTotals);
+            Assert.Equal(new[] { (1, 3), (2, 3), (3, 3) }, progress.Reports);
+            Assert.Equal(
+                new[]
+                {
+                    "Fetched 1/3 scores from Metacritic",
+                    "Fetched 2/3 scores from Metacritic",
+                    "Fetched 3/3 scores from Metacritic"
+                },
+                progress.Messages);
+            Assert.Equal(1, progress.StopCount);
+            Assert.Equal(3, env.Handler.PageRequests.Count());
+            var notification = notifications.Active[ScoreSyncRunner.SyncNotificationId];
+            Assert.Equal(NotificationSeverity.Info, notification.Severity);
+            Assert.Contains("fetched 2 of 3 scores", notification.Message);
+            Assert.Contains("2 updated", notification.Message);
+            Assert.Contains("1 not found", notification.Message);
+            Assert.Equal(3, clock.Delays.Count);
+            Assert.All(clock.Delays, delay => Assert.Equal(TimeSpan.FromSeconds(2), delay));
+
+            var secondSummary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(3, secondSummary.Processed);
+            Assert.Equal(2, secondSummary.Fetched);
+            Assert.Equal(0, secondSummary.Updated);
+            Assert.Equal(1, secondSummary.NotFound);
+            Assert.Equal(3, env.Handler.PageRequests.Count());
+            Assert.Equal(4, env.Handler.Requests.Count);
+            Assert.Single(env.Handler.Requests, r => r.Uri.AbsolutePath == "/robots.txt");
+        }
+
+        [Fact]
+        public async Task RunAsync_AccessBlocked_StopsAndSurfacesErrorNotification()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page.html")),
+                ["blocked-game"] = HttpResponses.Status((HttpStatusCode)429),
+                ["third-game"] = HttpResponses.Html(CreatePage(70, 6.0))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget>
+            {
+                new GameScoreTarget("id-1", "Balatro"),
+                new GameScoreTarget("id-2", "Blocked Game"),
+                new GameScoreTarget("id-3", "Third Game")
+            };
+
+            var summary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.True(summary.Stopped);
+            Assert.Equal(2, summary.Processed);
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Contains("429", summary.ErrorMessage);
+            Assert.Equal(new[] { (1, 3), (2, 3) }, progress.Reports);
+            Assert.Equal(1, progress.StopCount);
+            Assert.Equal(2, env.Handler.PageRequests.Count());
+            Assert.DoesNotContain(env.Handler.PageRequests, r => r.Uri.AbsolutePath.Contains("third-game"));
+            Assert.False(writer.Scores.ContainsKey("id-3"));
+            var notification = notifications.Active[ScoreSyncRunner.SyncNotificationId];
+            Assert.Equal(NotificationSeverity.Error, notification.Severity);
+            Assert.Contains("429", notification.Message);
+            Assert.Equal(NotificationAction.None, notification.Action);
+        }
+
+        [Fact]
+        public async Task RunAsync_RobotsDisallowed_StopsWithoutFetchingPages()
+        {
+            var env = CreateEnvironment(
+                new Dictionary<string, HttpResponseMessage>(),
+                "User-agent: *\nDisallow: /game/\n");
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget> { new GameScoreTarget("id-1", "Balatro") };
+
+            var summary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.True(summary.Stopped);
+            Assert.Contains("robots.txt", summary.ErrorMessage);
+            Assert.Empty(env.Handler.PageRequests);
+            Assert.Equal(1, progress.StopCount);
+            Assert.Equal(NotificationSeverity.Error, notifications.Active[ScoreSyncRunner.SyncNotificationId].Severity);
+        }
+
+        [Fact]
+        public async Task RunAsync_DisabledSettings_DoesNotStartProgressOrContactMetacritic()
+        {
+            var env = CreateEnvironment(new Dictionary<string, HttpResponseMessage>());
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget> { new GameScoreTarget("id-1", "Balatro") };
+
+            var summary = await runner.RunAsync(games, new PluginSettings(), CancellationToken.None);
+
+            Assert.True(summary.Stopped);
+            Assert.Equal(ScoreSyncRunner.DisabledMessage, summary.ErrorMessage);
+            Assert.Empty(progress.StartedTotals);
+            Assert.Equal(0, progress.StopCount);
+            Assert.Empty(env.Handler.Requests);
+            var notification = notifications.Active[ScoreSyncRunner.SyncNotificationId];
+            Assert.Equal(NotificationSeverity.Error, notification.Severity);
+            Assert.Equal(NotificationAction.OpenPluginSettings, notification.Action);
+            Assert.Contains("disabled", notification.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task RunAsync_NoGames_ShowsInfoNotificationWithoutProgress()
+        {
+            var env = CreateEnvironment(new Dictionary<string, HttpResponseMessage>());
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, new InMemoryScoreWriter(), progress, notifications);
+
+            var summary = await runner.RunAsync(Array.Empty<GameScoreTarget>(), EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(0, summary.Total);
+            Assert.False(summary.Stopped);
+            Assert.Empty(progress.StartedTotals);
+            Assert.Empty(env.Handler.Requests);
+            var notification = notifications.Active[ScoreSyncRunner.SyncNotificationId];
+            Assert.Equal(NotificationSeverity.Info, notification.Severity);
+            Assert.Equal(ScoreSyncRunner.NoGamesMessage, notification.Message);
+        }
+
+        [Fact]
+        public async Task RunAsync_GameWithoutUserScore_UpdatesCriticScoreOnly()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["critic-only"] = HttpResponses.Html(CreatePage(80, null))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Critic Only") },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal((80, (int?)null), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+        }
+
+        [Fact]
+        public async Task RunAsync_ExistingScoresUnchanged_ReportsNoUpdates()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page.html"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (90, 84);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Balatro") },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(0, summary.Updated);
+            Assert.Contains("0 updated", notifications.Active[ScoreSyncRunner.SyncNotificationId].Message);
+        }
+    }
+}

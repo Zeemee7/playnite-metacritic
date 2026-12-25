@@ -1,0 +1,28 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Metacritic Score Playnite Plugin logo: a stylized 95 score badge" width="144" />
+</p>
+
+# Metacritic Score Playnite Plugin
+
+A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metascore) and **User Score** (Metacritic User Score, normalized to Playnite's 0–100 scale) from [Metacritic](https://www.metacritic.com) for games in your library.
+
+## Features
+- Native Playnite metadata provider (`MetadataProvider`) for `CriticScore` and `CommunityScore`.
+- Explicit **Sync Metacritic scores** actions for all games or selected games, with status bar progress (`Fetched 120/3222 scores from Metacritic`).
+- All configuration in Playnite's standard plugin settings UI: explicit legal opt-in (off by default), request interval, and cache retention.
+- Logging via Playnite's logger; attention messages/errors via Playnite's bell notifications; no message dialogs or pop-ups.
+- Consent- and policy-aware HTTP access: `robots.txt` enforcement, rate limiting, identifying user agent, stop-on-access-denial, minimal local cache of aggregate scores only, and game matching via existing Metacritic links or derived slugs (never Metacritic search).
+
+## Install and use
+Download the latest `.pext` from the [GitHub Releases](https://github.com/Zeemee7/playnite-metacritic/releases) page and install it in Playnite 10. Then open Playnite settings → Add-ons → Extensions settings → Metadata providers → **Metacritic Score**, review the notice, and enable online lookups. Scores can be fetched through Playnite's metadata download or **Extensions → Metacritic Score → Sync Metacritic scores for all games**. See [docs/setup.md](docs/setup.md) for developer setup and detailed usage.
+
+## Legal notice
+This project is not affiliated with or endorsed by Metacritic or Fandom. Metacritic is operated by Fandom, and its Terms of Use restrict automated access; online lookups are therefore disabled by default and require explicit user opt-in. Use the feature only for personal, non-commercial purposes where your usage complies with Metacritic's terms or where you have permission. The plugin only requests individual game pages for aggregate scores, respects `robots.txt`, and does not bypass access controls. See [docs/decisions/0002-metacritic-legal-compliance.md](docs/decisions/0002-metacritic-legal-compliance.md).
+
+## Documentation
+- [Setup and development](docs/setup.md)
+- [Architecture](docs/architecture.md)
+- [Architecture decisions](docs/decisions/)
+
+## License
+[MIT](LICENSE)

@@ -1,0 +1,12 @@
+Id: MetacriticScore_Playnite_Plugin
+Name: Metacritic Score
+Author: Simon Erhardt
+Version: 0.0.0.1
+Module: MetacriticScore.Plugin.dll
+Type: MetadataProvider
+Icon: icon.png
+Links:
+  - Name: Website
+    Url: https://github.com/Zeemee7/playnite-metacritic
+  - Name: Issues
+    Url: https://github.com/Zeemee7/playnite-metacritic/issues

@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Linq;
+using MetacriticScore.Core;
+using Xunit;
+
+namespace MetacriticScore.Core.Tests
+{
+    public class MetacriticSlugTests
+    {
+        [Theory]
+        [InlineData("Balatro", "balatro")]
+        [InlineData("Baldur's Gate 3", "baldurs-gate-3")]
+        [InlineData("ELDEN RING", "elden-ring")]
+        [InlineData("The Legend of Zelda: Tears of the Kingdom", "the-legend-of-zelda-tears-of-the-kingdom")]
+        [InlineData("Marvel's Spider-Man", "marvels-spider-man")]
+        [InlineData("Ori and the Blind Forest", "ori-and-the-blind-forest")]
+        [InlineData("Pokémon Scarlet", "pokemon-scarlet")]
+        [InlineData("DOOM Eternal", "doom-eternal")]
+        [InlineData("Sid Meier's Civilization VI", "sid-meiers-civilization-vi")]
+        [InlineData("Dungeons & Dragons: Dark Alliance", "dungeons-and-dragons-dark-alliance")]
+        [InlineData("Half-Life 2", "half-life-2")]
+        [InlineData("The Witcher 3: Wild Hunt", "the-witcher-3-wild-hunt")]
+        [InlineData("Marvel’s Guardians of the Galaxy", "marvels-guardians-of-the-galaxy")]
+        public void DeriveFromTitle_MatchesKnownMetacriticSlugs(string title, string expected)
+        {
+            var candidates = MetacriticSlug.DeriveFromTitle(title);
+
+            Assert.Contains(expected, candidates);
+            Assert.Equal(expected, candidates[0]);
+        }
+
+        [Fact]
+        public void DeriveFromTitle_ProducesAmpersandVariants()
+        {
+            var candidates = MetacriticSlug.DeriveFromTitle("Dungeons & Dragons: Dark Alliance");
+
+            Assert.Equal(
+                new[] { "dungeons-and-dragons-dark-alliance", "dungeons-dragons-dark-alliance" },
+                candidates);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData("???")]
+        public void DeriveFromTitle_ReturnsNoCandidatesForEmptyTitles(string? title)
+        {
+            Assert.Empty(MetacriticSlug.DeriveFromTitle(title));
+        }
+
+        [Theory]
+        [InlineData("https://www.metacritic.com/game/balatro/", "balatro")]
+        [InlineData("https://www.metacritic.com/game/balatro/?platform=pc", "balatro")]
+        [InlineData("https://www.metacritic.com/game/balatro/critic-reviews/?platform=pc", "balatro")]
+        [InlineData("https://www.metacritic.com/game/balatro/user-reviews/", "balatro")]
+        [InlineData("https://metacritic.com/game/baldurs-gate-3/", "baldurs-gate-3")]
+        [InlineData("https://www.metacritic.com/game/pc/balatro/", "balatro")]
+        [InlineData("http://www.metacritic.com/game/the-witcher-3-wild-hunt/", "the-witcher-3-wild-hunt")]
+        public void TryExtractSlugFromUrl_AcceptsMetacriticGameLinks(string url, string expected)
+        {
+            Assert.True(MetacriticSlug.TryExtractSlugFromUrl(url, out var slug));
+            Assert.Equal(expected, slug);
+        }
+
+        [Theory]
+        [InlineData("https://example.com/game/balatro/")]
+        [InlineData("https://www.metacritic.com/movie/balatro/")]
+        [InlineData("https://www.metacritic.com/search/balatro/")]
+        [InlineData("https://www.metacritic.com/game/")]
+        [InlineData("not a url")]
+        [InlineData("")]
+        [InlineData(null)]
+        public void TryExtractSlugFromUrl_RejectsOtherLinks(string? url)
+        {
+            Assert.False(MetacriticSlug.TryExtractSlugFromUrl(url, out _));
+        }
+
+        [Fact]
+        public void GetCandidates_PrioritizesLinksAndDeduplicatesTitleSlug()
+        {
+            var candidates = MetacriticSlug.GetCandidates(
+                "Balatro",
+                new List<string>
+                {
+                    "https://store.steampowered.com/app/2379780/Balatro/",
+                    "https://www.metacritic.com/game/balatro/",
+                    "https://www.metacritic.com/game/pc/balatro/"
+                });
+
+            Assert.Equal(new[] { "balatro" }, candidates);
+        }
+
+        [Fact]
+        public void GetCandidates_UsesMultipleLinksThenDerivedTitle()
+        {
+            var candidates = MetacriticSlug.GetCandidates(
+                "Test Game",
+                new[] { "https://www.metacritic.com/game/override-slug/" });
+
+            Assert.Equal(new[] { "override-slug", "test-game" }, candidates);
+        }
+    }
+}

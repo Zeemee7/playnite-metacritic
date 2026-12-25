@@ -1,0 +1,120 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace MetacriticScore.Core
+{
+    public interface IPluginLog
+    {
+        void Debug(string message);
+        void Info(string message);
+        void Warn(string message);
+        void Error(string message);
+        void Error(Exception exception, string message);
+    }
+
+    public enum NotificationSeverity
+    {
+        Info,
+        Error
+    }
+
+    public enum NotificationAction
+    {
+        None,
+        OpenPluginSettings
+    }
+
+    public interface INotificationSink
+    {
+        void Show(string id, string message, NotificationSeverity severity, NotificationAction action = NotificationAction.None);
+
+        void Remove(string id);
+    }
+
+    public interface ISyncProgress
+    {
+        void Start(int total);
+
+        void Report(int processed, int total);
+
+        void Stop();
+    }
+
+    public interface IGameScoreWriter
+    {
+        /// <summary>
+        /// Updates the game's scores with the non-null values and returns whether anything changed.
+        /// </summary>
+        bool UpdateScores(string gameId, int? criticScore, int? communityScore);
+    }
+
+    public interface IScoreCache
+    {
+        bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result);
+
+        void Store(string slug, ScoreLookupOutcome outcome, int? criticScore, double? userScore, DateTimeOffset now);
+    }
+
+    public interface IMetacriticPageClient
+    {
+        Task<PageFetchResult> FetchPageAsync(string slug, TimeSpan minimumRequestInterval, CancellationToken cancellationToken);
+    }
+
+    public enum PageFetchOutcome
+    {
+        Found,
+        NotFound,
+        DisallowedByRobots,
+        AccessBlocked,
+        Error
+    }
+
+    public sealed class PageFetchResult
+    {
+        private PageFetchResult(PageFetchOutcome outcome, int? criticScore, double? userScore, string? message)
+        {
+            Outcome = outcome;
+            CriticScore = criticScore;
+            UserScore = userScore;
+            Message = message;
+        }
+
+        public PageFetchOutcome Outcome { get; }
+
+        public int? CriticScore { get; }
+
+        public double? UserScore { get; }
+
+        public string? Message { get; }
+
+        public static PageFetchResult Found(int? criticScore, double? userScore)
+        {
+            return new PageFetchResult(PageFetchOutcome.Found, criticScore, userScore, null);
+        }
+
+        public static PageFetchResult NotFound()
+        {
+            return new PageFetchResult(PageFetchOutcome.NotFound, null, null, null);
+        }
+
+        public static PageFetchResult DisallowedByRobots(string path)
+        {
+            return new PageFetchResult(
+                PageFetchOutcome.DisallowedByRobots,
+                null,
+                null,
+                $"Metacritic's robots.txt does not allow automated access to {path}.");
+        }
+
+        public static PageFetchResult AccessBlocked(string message)
+        {
+            return new PageFetchResult(PageFetchOutcome.AccessBlocked, null, null, message);
+        }
+
+        public static PageFetchResult Error(string message)
+        {
+            return new PageFetchResult(PageFetchOutcome.Error, null, null, message);
+        }
+    }
+}

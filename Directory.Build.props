@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.0.0.1</Version>
+    <!-- Keep assembly/file versions inside the UInt16 range; release versions carry UTC HHMMSS as the minor part. -->
+    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">0.0.0.1</AssemblyVersion>
+    <FileVersion Condition="'$(FileVersion)' == ''">0.0.0.1</FileVersion>
+    <Authors>Simon Erhardt</Authors>
+    <Company>Simon Erhardt</Company>
+    <Product>Metacritic Score Playnite Plugin</Product>
+    <Copyright>Copyright (c) 2026 Simon Erhardt</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>

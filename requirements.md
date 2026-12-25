@@ -3,7 +3,7 @@
 ## General Requirements
 - The project is called "Metacritic Score Playnite Plugin".
 - The project's logo is a stylized "95" score badge.
-- The goal of the project is to provide a playnite metadata extension that fetches the "Critic Score" and "User Score" from [Metacritic](https://www.metacritic.com). Playnite's "Critic Score" is taken from Metacritic's "Metascore", and Playnite's "User Score" is taken from Metacritic's "User Score".
+- The goal of the project is to provide a playnite metadata extension that fetches the "Critic Score" and "User Score" from [Metacritic](https://www.metacritic.com). Playnite's "Critic Score" is taken from Metacritic's "Metascore", and Playnite's "Community Score" is taken from Metacritic's "User Score".
 - Metacritic's legal framework and terms of use must be upheld and respected.
 
 ## Playnite extension

@@ -4,7 +4,7 @@
 
 # Metacritic Score Playnite Plugin
 
-A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metascore) and **User Score** (Metacritic User Score, normalized to Playnite's 0–100 scale) from [Metacritic](https://www.metacritic.com) for games in your library.
+A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metascore) and **Community Score** (Metacritic User Score, normalized to Playnite's 0–100 scale) from [Metacritic](https://www.metacritic.com) for games in your library.
 
 ## Features
 - Native Playnite metadata provider (`MetadataProvider`) for `CriticScore` and `CommunityScore`.

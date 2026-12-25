@@ -9,7 +9,7 @@
         <StackPanel Margin="0,8,20,12" MaxWidth="700" HorizontalAlignment="Left">
             <TextBlock Text="Metacritic Score" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8" />
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,14"
-                       Text="Fetches the Critic Score (Metacritic Metascore, 0-100) and User Score (Metacritic User Score, converted from 0-10 to Playnite's 0-100 scale) for games in your library." />
+                       Text="Fetches the Critic Score (Metacritic Metascore, 0-100) and Community Score (Metacritic User Score, converted from 0-10 to Playnite's 0-100 scale) for games in your library." />
 
             <CheckBox Content="Enable online lookups from Metacritic"
                       IsChecked="{Binding Settings.OnlineLookupEnabled, Mode=TwoWay}"

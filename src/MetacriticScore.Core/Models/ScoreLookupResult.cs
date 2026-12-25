@@ -12,8 +12,8 @@ namespace MetacriticScore.Core
     }
 
     /// <summary>
-    /// Result of a single score lookup. Critic scores use Metacritic's 0-100 Metascore scale,
-    /// user scores are exposed on Playnite's 0-100 scale as well.
+    /// Result of a single score lookup. Critic scores use Metacritic's 0-100 Metascore scale;
+    /// Community Score exposes Metacritic's User Score on Playnite's 0-100 scale as well.
     /// </summary>
     public sealed class ScoreLookupResult
     {
@@ -46,7 +46,7 @@ namespace MetacriticScore.Core
         public double? UserScore { get; }
 
         /// <summary>
-        /// Gets the User Score converted to Playnite's 0-100 scale.
+        /// Gets Metacritic's User Score converted to Playnite's Community Score scale (0-100).
         /// </summary>
         public int? CommunityScore => NormalizeUserScore(UserScore);
 

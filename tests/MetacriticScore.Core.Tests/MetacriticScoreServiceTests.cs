@@ -139,6 +139,25 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task LookupAsync_EditionTitle_FallsBackToBaseGameSlug()
+        {
+            var client = new FakePageClient()
+                .With("hello-neighbor-alpha-version", PageFetchResult.NotFound())
+                .With("hello-neighbor", PageFetchResult.Found(38, 5.5));
+            var service = CreateService(client);
+
+            var result = await service.LookupAsync(
+                new GameScoreTarget("1", "Hello Neighbor Alpha Version"),
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal(38, result.CriticScore);
+            Assert.Equal(55, result.CommunityScore);
+            Assert.Equal(new[] { "hello-neighbor-alpha-version", "hello-neighbor" }, client.RequestedSlugs);
+        }
+
+        [Fact]
         public async Task LookupAsync_AllCandidatesNotFound_ReturnsNotFoundWithoutCachingNegativeResult()
         {
             var client = new FakePageClient();

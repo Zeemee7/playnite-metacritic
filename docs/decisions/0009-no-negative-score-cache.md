@@ -1,7 +1,7 @@
 # 0009: Never cache "not found" lookup results
 
 ## Context
-The score cache originally persisted both successful lookups and "not found" (HTTP 404/410) results for the configured retention period (default 7 days). A single transient 404—for example from an edge/CDN hiccup, a temporary outage, or a game lookup before its page became available—therefore made the plugin keep reporting a game as "not found" long after its Metacritic page existed (a reported example was "Hello Neighbor", which exists at `https://www.metacritic.com/game/hello-neighbor/`). There is no refresh button in the UI, so users had no obvious way to clear the stale result.
+The score cache originally persisted both successful lookups and "not found" (HTTP 404/410) results for the configured retention period (default 7 days). A single transient 404—for example from an edge/CDN hiccup, a temporary outage, or a game lookup before its page became available—would therefore make the plugin keep reporting a game as "not found" long after its Metacritic page existed. There is no refresh button in the UI, so users would have no obvious way to clear the stale result.
 
 ## Options
 - **Cache "not found" for the full retention period**

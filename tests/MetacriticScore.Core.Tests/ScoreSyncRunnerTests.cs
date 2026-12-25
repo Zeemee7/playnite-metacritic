@@ -291,6 +291,34 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task RunAsync_EditionTitle_RetriesBaseGameSlugAndUpdatesScores()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["hello-neighbor"] = HttpResponses.Html(TestData.LoadFixture("game-page.html"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Hello Neighbor Alpha Version") },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.False(summary.Stopped);
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal(0, summary.NotFound);
+            Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal(
+                new[] { "/game/hello-neighbor-alpha-version/", "/game/hello-neighbor/" },
+                env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
+        }
+
+        [Fact]
         public async Task RunAsync_ExistingScoresUnchanged_ReportsNoUpdates()
         {
             var pages = new Dictionary<string, HttpResponseMessage>

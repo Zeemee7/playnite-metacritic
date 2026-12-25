@@ -35,6 +35,23 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public void Parse_RecognizesUnscoredPageWithGlobalScoreTbdElements()
+        {
+            const string html =
+                "<script type=\"application/ld+json\">{\"@type\":\"VideoGame\",\"name\":\"DOOM I Enhanced\"}</script>" +
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
+                "<span data-testid=\"global-score-tbd\">tbd</span></div>" +
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
+                "<span data-testid=\"global-score-tbd\">tbd</span></div>";
+
+            var parsed = MetacriticPageParser.Parse(html);
+
+            Assert.True(parsed.IsRecognized);
+            Assert.Null(parsed.CriticScore);
+            Assert.Null(parsed.UserScore);
+        }
+
+        [Fact]
         public void Parse_RecognizesNonGamePage()
         {
             var parsed = MetacriticPageParser.Parse(TestData.LoadFixture("not-a-game-page.html"));

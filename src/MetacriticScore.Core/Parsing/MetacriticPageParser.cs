@@ -44,7 +44,7 @@ namespace MetacriticScore.Core
 
         private static readonly Regex ProductScoreBlockPattern = new Regex(
             "data-testid\\s*=\\s*[\"']global-score-header[\"'][^>]*>\\s*(?<header>[^<]+?)\\s*<" +
-            ".*?data-testid\\s*=\\s*[\"']global-score-value[\"'][^>]*>\\s*(?<value>[^<]+?)\\s*<",
+            ".*?data-testid\\s*=\\s*[\"'](?:global-score-value|global-score-tbd)[\"'][^>]*>\\s*(?<value>[^<]+?)\\s*<",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
         public static ParsedMetacriticPage Parse(string html)
@@ -63,8 +63,7 @@ namespace MetacriticScore.Core
             foreach (Match script in scripts)
             {
                 var json = script.Groups[1].Value;
-                if (json.IndexOf("VideoGame", StringComparison.OrdinalIgnoreCase) < 0 ||
-                    json.IndexOf("aggregateRating", StringComparison.OrdinalIgnoreCase) < 0)
+                if (json.IndexOf("VideoGame", StringComparison.OrdinalIgnoreCase) < 0)
                 {
                     continue;
                 }

@@ -34,8 +34,8 @@ Thin Playnite integration layer:
 ### `src/MetacriticScore.Core` (.NET Standard 2.0)
 Playnite-independent, testable domain logic with no third-party runtime dependencies:
 - `PluginSettings`: opt-in flag (default off), request interval (1–30 s, default 2), cache retention (1–365 days, default 7), validation and clamping.
-- `MetacriticSlug`: resolves Metacritic links on the game and otherwise derives slug candidates from titles.
-- `MetacriticPageParser`: extracts only Metascore (JSON-LD `VideoGame.aggregateRating`, DOM fallback) and User Score (first product-score blocks) from a game page; returns `null` for missing/`tbd`/out-of-range values and rejects non-game pages.
+- `MetacriticSlug`: resolves Metacritic links on the game and otherwise derives slug candidates from titles, including edition-stripped fallback variants (e.g. removing `Alpha Version`, `Gold Edition` or trailing parentheticals).
+- `MetacriticPageParser`: extracts only Metascore (JSON-LD `VideoGame.aggregateRating`, DOM fallback) and User Score (first product-score blocks, including `global-score-tbd` elements) from a game page; returns `null` for missing/`tbd`/out-of-range values and rejects non-game pages.
 - `MetacriticClient`: `HttpClient` wrapper with identifying user agent, `robots.txt` fetching/parsing (RFC 9309-style group selection and longest-match rules, fail closed), request throttling/serialization, response size limit, redirect host check, and stop-on-blocked-status handling.
 - `ScoreCache`: local JSON cache of successfully found aggregate scores and timestamps keyed by slug (`score-cache.json` in plugin user data). Negative ("not found") results are never cached, so transient 404s do not stick to a game.
 - `MetacriticScoreService`: consent check → candidate resolution → cache → page fetch → normalized `ScoreLookupResult`.

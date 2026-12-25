@@ -41,6 +41,16 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Theory]
+        [InlineData("Hello Neighbor Alpha Version", new[] { "hello-neighbor-alpha-version", "hello-neighbor" })]
+        [InlineData("Quake II (Original)", new[] { "quake-ii-original", "quake-ii" })]
+        [InlineData("The Talos Principle: Gold Edition", new[] { "the-talos-principle-gold-edition", "the-talos-principle" })]
+        [InlineData("DOOM I Enhanced", new[] { "doom-i-enhanced", "doom-i" })]
+        public void DeriveFromTitle_AddsEditionStrippedFallbackCandidates(string title, string[] expected)
+        {
+            Assert.Equal(expected, MetacriticSlug.DeriveFromTitle(title));
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]

@@ -9,6 +9,7 @@ namespace MetacriticScore.Core.Tests
     {
         [Theory]
         [InlineData("Balatro", "balatro")]
+        [InlineData("Hello Neighbor", "hello-neighbor")]
         [InlineData("Baldur's Gate 3", "baldurs-gate-3")]
         [InlineData("ELDEN RING", "elden-ring")]
         [InlineData("The Legend of Zelda: Tears of the Kingdom", "the-legend-of-zelda-tears-of-the-kingdom")]

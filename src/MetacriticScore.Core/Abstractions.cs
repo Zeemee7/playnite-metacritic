@@ -53,7 +53,10 @@ namespace MetacriticScore.Core
     {
         bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result);
 
-        void Store(string slug, ScoreLookupOutcome outcome, int? criticScore, double? userScore, DateTimeOffset now);
+        /// <summary>
+        /// Stores the aggregate scores of a successful lookup. Negative results are deliberately not cached.
+        /// </summary>
+        void Store(string slug, int? criticScore, double? userScore, DateTimeOffset now);
     }
 
     public interface IMetacriticPageClient

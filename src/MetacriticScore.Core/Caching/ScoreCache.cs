@@ -8,8 +8,9 @@ using System.Text;
 namespace MetacriticScore.Core
 {
     /// <summary>
-    /// File-backed cache that avoids repeat lookups of the same Metacritic page.
+    /// File-backed cache that avoids repeat lookups of successfully resolved Metacritic pages.
     /// Only aggregate scores and retrieval metadata are stored, never page content.
+    /// "Not found" results are never cached so transient failures cannot stick to a game.
     /// </summary>
     public sealed class ScoreCache : IScoreCache
     {
@@ -38,35 +39,28 @@ namespace MetacriticScore.Core
                 }
 
                 var age = now - new DateTimeOffset(entry.RetrievedAtUtcTicks, TimeSpan.Zero);
-                if (age < TimeSpan.Zero || age > maxAge)
+                if (!entry.Found || age < TimeSpan.Zero || age > maxAge)
                 {
                     result = null!;
                     return false;
                 }
 
-                result = entry.Found
-                    ? ScoreLookupResult.Found(entry.CriticScore, entry.UserScore, entry.Slug ?? slug, true)
-                    : ScoreLookupResult.NotFound(slug: entry.Slug ?? slug, fromCache: true);
+                result = ScoreLookupResult.Found(entry.CriticScore, entry.UserScore, entry.Slug ?? slug, true);
                 return true;
             }
         }
 
-        public void Store(string slug, ScoreLookupOutcome outcome, int? criticScore, double? userScore, DateTimeOffset now)
+        public void Store(string slug, int? criticScore, double? userScore, DateTimeOffset now)
         {
-            if (outcome != ScoreLookupOutcome.Found && outcome != ScoreLookupOutcome.NotFound)
-            {
-                return;
-            }
-
             lock (syncRoot)
             {
                 EnsureLoaded();
                 entries[slug] = new CachedEntry
                 {
                     Slug = slug,
-                    Found = outcome == ScoreLookupOutcome.Found,
-                    CriticScore = outcome == ScoreLookupOutcome.Found ? criticScore : null,
-                    UserScore = outcome == ScoreLookupOutcome.Found ? userScore : null,
+                    Found = true,
+                    CriticScore = criticScore,
+                    UserScore = userScore,
                     RetrievedAtUtcTicks = now.UtcTicks
                 };
 
@@ -97,7 +91,8 @@ namespace MetacriticScore.Core
                     {
                         foreach (var entry in file.Entries)
                         {
-                            if (!string.IsNullOrEmpty(entry.Slug))
+                            // Ignore legacy negative cache entries written by older plugin versions.
+                            if (entry.Found && !string.IsNullOrEmpty(entry.Slug))
                             {
                                 entries[entry.Slug!] = entry;
                             }

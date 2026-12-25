@@ -139,18 +139,48 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
-        public async Task LookupAsync_AllCandidatesNotFound_ReturnsNotFound()
+        public async Task LookupAsync_AllCandidatesNotFound_ReturnsNotFoundWithoutCachingNegativeResult()
         {
             var client = new FakePageClient();
+            var cache = CreateCache();
+            var service = CreateService(client, cache);
+            var game = new GameScoreTarget("1", "Hello Neighbor");
+
+            var first = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+            Assert.Equal(ScoreLookupOutcome.NotFound, first.Outcome);
+            Assert.Equal(new[] { "hello-neighbor" }, client.RequestedSlugs);
+            Assert.False(cache.TryGet("hello-neighbor", clock.Now, TimeSpan.FromDays(7), out _));
+
+            client.With("hello-neighbor", PageFetchResult.Found(38, 5.5));
+            var second = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, second.Outcome);
+            Assert.Equal(38, second.CriticScore);
+            Assert.Equal(55, second.CommunityScore);
+            Assert.Equal(new[] { "hello-neighbor", "hello-neighbor" }, client.RequestedSlugs);
+        }
+
+        [Fact]
+        public async Task LookupAsync_LegacyNegativeCacheEntry_IsIgnoredAndPageIsFetched()
+        {
+            var ticks = clock.Now.UtcTicks;
+            File.WriteAllText(
+                Path.Combine(directory, "cache.json"),
+                "{\"entries\":[{\"slug\":\"hello-neighbor\",\"found\":false,\"criticScore\":null,\"userScore\":null,\"retrievedAtUtcTicks\":" +
+                ticks +
+                "}]}");
+            var client = new FakePageClient().With("hello-neighbor", PageFetchResult.Found(38, 5.5));
             var service = CreateService(client);
 
             var result = await service.LookupAsync(
-                new GameScoreTarget("1", "Unknown Game"),
+                new GameScoreTarget("1", "Hello Neighbor"),
                 EnabledSettings(),
                 CancellationToken.None);
 
-            Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
-            Assert.Equal(new[] { "unknown-game" }, client.RequestedSlugs);
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal(38, result.CriticScore);
+            Assert.Equal(55, result.CommunityScore);
+            Assert.Equal(new[] { "hello-neighbor" }, client.RequestedSlugs);
         }
 
         [Fact]

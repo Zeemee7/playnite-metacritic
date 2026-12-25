@@ -159,9 +159,11 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(2, secondSummary.Fetched);
             Assert.Equal(0, secondSummary.Updated);
             Assert.Equal(1, secondSummary.NotFound);
-            Assert.Equal(3, env.Handler.PageRequests.Count());
-            Assert.Equal(4, env.Handler.Requests.Count);
+            // Successful lookups come from the cache; the "not found" game is checked again.
+            Assert.Equal(4, env.Handler.PageRequests.Count());
+            Assert.Equal(5, env.Handler.Requests.Count);
             Assert.Single(env.Handler.Requests, r => r.Uri.AbsolutePath == "/robots.txt");
+            Assert.Equal(4, clock.Delays.Count);
         }
 
         [Fact]

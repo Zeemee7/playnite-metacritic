@@ -37,7 +37,7 @@ Playnite-independent, testable domain logic with no third-party runtime dependen
 - `MetacriticSlug`: resolves Metacritic links on the game and otherwise derives slug candidates from titles.
 - `MetacriticPageParser`: extracts only Metascore (JSON-LD `VideoGame.aggregateRating`, DOM fallback) and User Score (first product-score blocks) from a game page; returns `null` for missing/`tbd`/out-of-range values and rejects non-game pages.
 - `MetacriticClient`: `HttpClient` wrapper with identifying user agent, `robots.txt` fetching/parsing (RFC 9309-style group selection and longest-match rules, fail closed), request throttling/serialization, response size limit, redirect host check, and stop-on-blocked-status handling.
-- `ScoreCache`: local JSON cache of aggregate scores and timestamps keyed by slug (`score-cache.json` in plugin user data).
+- `ScoreCache`: local JSON cache of successfully found aggregate scores and timestamps keyed by slug (`score-cache.json` in plugin user data). Negative ("not found") results are never cached, so transient 404s do not stick to a game.
 - `MetacriticScoreService`: consent check → candidate resolution → cache → page fetch → normalized `ScoreLookupResult`.
 - `ScoreSyncRunner`: iterates an explicit list of games, reports progress via `ISyncProgress`, writes scores via `IGameScoreWriter`, aggregates results, and emits completion/stop messages via `INotificationSink`.
 

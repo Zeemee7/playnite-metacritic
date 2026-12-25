@@ -65,14 +65,8 @@ namespace MetacriticScore.Core
 
                 if (cache.TryGet(slug, now, maxAge, out var cached))
                 {
-                    if (cached.Outcome == ScoreLookupOutcome.Found)
-                    {
-                        log.Debug($"Using cached Metacritic scores for '{game.Name}' ({slug}).");
-                        return cached;
-                    }
-
-                    lastNotFound = cached;
-                    continue;
+                    log.Debug($"Using cached Metacritic scores for '{game.Name}' ({slug}).");
+                    return cached;
                 }
 
                 log.Debug($"Looking up Metacritic scores for '{game.Name}' at slug '{slug}'.");
@@ -83,11 +77,10 @@ namespace MetacriticScore.Core
                 switch (page.Outcome)
                 {
                     case PageFetchOutcome.Found:
-                        cache.Store(slug, ScoreLookupOutcome.Found, page.CriticScore, page.UserScore, clock());
+                        cache.Store(slug, page.CriticScore, page.UserScore, clock());
                         return ScoreLookupResult.Found(page.CriticScore, page.UserScore, slug);
 
                     case PageFetchOutcome.NotFound:
-                        cache.Store(slug, ScoreLookupOutcome.NotFound, null, null, clock());
                         lastNotFound = ScoreLookupResult.NotFound(slug: slug);
                         continue;
 

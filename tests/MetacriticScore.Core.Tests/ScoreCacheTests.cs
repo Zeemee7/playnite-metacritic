@@ -32,7 +32,7 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("balatro", ScoreLookupOutcome.Found, 90, 8.4, now);
+            cache.Store("balatro", 90, 8.4, now);
 
             var reloaded = new ScoreCache(cachePath, log);
 
@@ -46,19 +46,26 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
-        public void StoreAndReload_ReturnsCachedNotFoundResult()
+        public void LegacyNegativeEntries_AreIgnoredWhenLoading()
         {
-            var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            var ticks = now.UtcTicks;
+            File.WriteAllText(
+                cachePath,
+                "{\"entries\":[{\"slug\":\"hello-neighbor\",\"found\":false,\"criticScore\":null,\"userScore\":null,\"retrievedAtUtcTicks\":" +
+                ticks +
+                "}]}");
+            var log = new FakeLog();
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("missing", ScoreLookupOutcome.NotFound, null, null, now);
+
+            Assert.False(cache.TryGet("hello-neighbor", now.AddDays(1), TimeSpan.FromDays(7), out _));
+
+            cache.Store("hello-neighbor", 38, 5.5, now);
 
             var reloaded = new ScoreCache(cachePath, log);
-
-            Assert.True(reloaded.TryGet("missing", now.AddDays(1), TimeSpan.FromDays(7), out var result));
-            Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
-            Assert.True(result.FromCache);
-            Assert.Null(result.CriticScore);
+            Assert.True(reloaded.TryGet("hello-neighbor", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.Equal(38, result.CriticScore);
+            Assert.Equal(5.5, result.UserScore);
         }
 
         [Fact]
@@ -67,25 +74,10 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("balatro", ScoreLookupOutcome.Found, 90, 8.4, now);
+            cache.Store("balatro", 90, 8.4, now);
 
             Assert.False(cache.TryGet("balatro", now.AddDays(8), TimeSpan.FromDays(7), out _));
             Assert.False(cache.TryGet("balatro", now.AddSeconds(-1), TimeSpan.FromDays(7), out _));
-        }
-
-        [Fact]
-        public void Store_IgnoresNonCacheableOutcomes()
-        {
-            var log = new FakeLog();
-            var now = DateTimeOffset.UtcNow;
-            var cache = new ScoreCache(cachePath, log);
-
-            cache.Store("blocked", ScoreLookupOutcome.Blocked, null, null, now);
-            cache.Store("error", ScoreLookupOutcome.Error, null, null, now);
-
-            Assert.False(cache.TryGet("blocked", now, TimeSpan.FromDays(7), out _));
-            Assert.False(cache.TryGet("error", now, TimeSpan.FromDays(7), out _));
-            Assert.False(File.Exists(cachePath));
         }
 
         [Fact]
@@ -105,7 +97,7 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var cache = new ScoreCache(cachePath, log);
             var now = DateTimeOffset.UtcNow;
-            cache.Store("balatro", ScoreLookupOutcome.Found, 90, 8.4, now);
+            cache.Store("balatro", 90, 8.4, now);
 
             var content = await File.ReadAllTextAsync(cachePath);
 

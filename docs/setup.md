@@ -26,7 +26,7 @@ bash tests/release-script-test.sh
    - Playnite's metadata download with **Metacritic Score** selected as source for **Critic Score** and **Community Score**, or
    - Extensions → Metacritic Score → **Sync Metacritic scores for all games**, or the game context menu → Metacritic Score → **Sync Metacritic scores** for selected games.
 
-Status bar progress appears as `Fetched 120/3222 scores from Metacritic`; messages and errors appear under the bell icon. Plugin logs are written through Playnite's `LogManager` like other plugins. Settings are stored in Playnite's plugin data directory (`config.json`); the score cache is `score-cache.json` in the same directory.
+Status bar progress appears as `Fetched 120/3222 scores from Metacritic`; messages and errors appear under the bell icon. Plugin logs are written through Playnite's `LogManager` like other plugins. Settings are stored in Playnite's plugin data directory (`config.json`); the cache of successfully found scores is `score-cache.json` in the same directory (not-found results are not cached, so they are rechecked on the next sync).
 
 Game matching uses an existing Metacritic link on the game when present, otherwise a slug derived from the title. If a game is not matched, add its Metacritic game URL to the game's Links in Playnite.
 

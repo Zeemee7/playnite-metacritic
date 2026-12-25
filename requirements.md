@@ -1,0 +1,26 @@
+# Requirements
+
+## General Requirements
+- The project is called "Metacritic Score Playnite Plugin".
+- The project's logo is a stylized "95" score badge.
+- The goal of the project is to provide a playnite metadata extension that fetches the "Critic Score" and "User Score" from [Metacritic](https://www.metacritic.com). Playnite's "Critic Score" is taken from Metacritic's "Metascore", and Playnite's "User Score" is taken from Metacritic's "User Score".
+- Metacritic's legal framework and terms of use must be upheld and respected.
+
+## Playnite extension
+- It is a plugin, not a script (see the [Playnite extension introduction](https://api.playnite.link/docs/tutorials/extensions/intro.html) for a reasoning).
+- The plugin's name is "Metacritic Score".
+- The plugin's logo is the same as the project logo.
+- The plugin's author is "Simon Erhardt".
+- All configuration for the extension can be made in the respective settings UI in Playnite (at the most common place a user would expect it).
+- The plugin writes logs for its actions in a way and to the place where it's usual for Playnite plugins.
+- If something requires the user's attention (e.g. missing configuration or errors), it's added as a message that shows under the "bell" icon in Playnite, as other plugins do.
+- The plugin does not show any dialogs or popups to display messages.
+- During synchronization, the plugin shows the progress in Playnite's status bar (like "Fetched 120/3222 scores from Metacritic").
+
+## Deployment
+- There is a release script that can be run on the developer machine. It creates a release version with `Major.Minor.Build.Revision` scheme, using the UTC date as major (`YYYYMMDD`), the UTC time as minor (`HHMMSS`), and `0` as build and revision, for example `20261218.230055.0.0` for a version created on 2026-12-18 23:00:55 UTC. It pushes main and adds/pushes a tag on the latest commit on `main` using that version number. Everytime such a tag is pushed, a GitHub release is created. On the release page, all release artifacts can be downloaded.
+
+## Repository
+- Adhere to the guidelines of conventional commits, but use sentence case for the subject. Example: `feat: Add button`.
+- The repository is hosted on GitHub.
+- All dependencies (Docker, package manager, dependencies etc.) of the project are kept up-to-date with a cool-down phase of 4 days.

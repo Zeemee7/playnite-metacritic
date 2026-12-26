@@ -56,6 +56,7 @@ namespace MetacriticScore.Plugin
             var links = options.GameData?.Links?.ToList() ?? new List<Link>();
             var result = GetLookup(args.CancelToken);
             if (result.Outcome == ScoreLookupOutcome.Found &&
+                result.ProvidesOrClearsScore &&
                 result.MetacriticUrl != null &&
                 !links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link.Url, out _)))
             {

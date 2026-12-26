@@ -11,9 +11,11 @@
   1. The exact title slug is tried.
   2. If no match is found, try replace arabic numbers with roman numbers and vice-versa (e.g. "Spellforce 3" → `spellforce-iii`, "Quake II" → `quake-2`).
   3. If still no match is found, ignore common edition/version suffixes and trailing parentheticals (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
-- If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite.
-- On a successful match, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links.
-- If Metacritic reports "tbd" for one or both of the scores, respective existing scores are cleared.
+- If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite. Existing scores are never cleared by a failed lookup (not found, blocked, or network error).
+- On a successful match that provides or clears at least one score, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links (if not already present). A match with no score data and no "tbd" adds no link.
+- On a successful match, numeric Metacritic scores overwrite the existing Critic and Community scores unconditionally. If Metacritic reports "tbd" for one or both scores, the respective existing scores are cleared, regardless of where they came from. A score that Metacritic omits or returns unparseable keeps its existing value.
+- When Playnite requests metadata through the plugin's metadata provider, the plugin never clears scores itself; it returns no value for scores that are not found, "tbd", absent, or failed, so Playnite's provider priority determines whether another provider supplies a value. Only the explicit sync and clear actions change existing scores.
+- A score cleared because of "tbd" leaves the game counted as having a missing Metacritic score, so later missing-scores syncs check it again.
 
 ## User interface
 - It is possible to get Metacritic scores for

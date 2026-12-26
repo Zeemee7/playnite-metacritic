@@ -69,6 +69,13 @@ namespace MetacriticScore.Core
         /// </summary>
         public bool CommunityScoreIsTbd => UserScoreIsTbd;
 
+        /// <summary>
+        /// Gets a value indicating whether the lookup returned at least one score or an explicit
+        /// "tbd" marker. Only such successful matches update scores and record the canonical link.
+        /// </summary>
+        public bool ProvidesOrClearsScore =>
+            CriticScore.HasValue || CommunityScore.HasValue || CriticScoreIsTbd || CommunityScoreIsTbd;
+
         public string? Slug { get; }
 
         /// <summary>

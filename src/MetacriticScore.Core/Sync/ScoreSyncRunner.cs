@@ -134,7 +134,7 @@ namespace MetacriticScore.Core
                                 summary.Fetched++;
                             }
 
-                            if (hasScores || result.CriticScoreIsTbd || result.CommunityScoreIsTbd)
+                            if (result.ProvidesOrClearsScore)
                             {
                                 var criticScore = result.CriticScoreIsTbd
                                     ? null
@@ -147,15 +147,15 @@ namespace MetacriticScore.Core
                                 {
                                     changed = true;
                                 }
-                            }
 
-                            if (linkWriter != null &&
-                                result.MetacriticUrl != null &&
-                                !SyncTargets.HasMetacriticLink(game))
-                            {
-                                if (linkWriter.AddMetacriticLink(game.Id, result.MetacriticUrl))
+                                if (linkWriter != null &&
+                                    result.MetacriticUrl != null &&
+                                    !SyncTargets.HasMetacriticLink(game))
                                 {
-                                    changed = true;
+                                    if (linkWriter.AddMetacriticLink(game.Id, result.MetacriticUrl))
+                                    {
+                                        changed = true;
+                                    }
                                 }
                             }
 

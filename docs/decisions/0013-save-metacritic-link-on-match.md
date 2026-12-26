@@ -1,3 +1,5 @@
+> **Amended by [0018: Score update semantics, failed lookups and link gating](0018-score-update-semantics-and-link-gating.md):** the canonical link is now added only when a successful match provides or clears at least one score; a found page with no score data and no "tbd" adds no link.
+
 # 0013: Add the Metacritic game URL to game links on successful match
 
 ## Context

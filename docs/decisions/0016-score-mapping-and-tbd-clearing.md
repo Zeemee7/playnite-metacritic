@@ -1,3 +1,5 @@
+> **Amended by [0018: Score update semantics, failed lookups and link gating](0018-score-update-semantics-and-link-gating.md):** the canonical link is added only when the match provides or clears at least one score, failed lookups never change scores, and metadata-provider behavior is clarified.
+
 # 0016: Score mapping and clearing scores reported as "tbd"
 
 ## Context

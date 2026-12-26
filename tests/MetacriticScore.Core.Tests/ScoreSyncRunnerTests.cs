@@ -235,13 +235,14 @@ namespace MetacriticScore.Core.Tests
             };
             var env = CreateEnvironment(pages);
             var writer = new InMemoryScoreWriter();
+            writer.Scores["id-2"] = (88, 77);
             var progress = new RecordingProgress();
             var notifications = new FakeNotificationSink();
             var runner = CreateRunner(env.Service, writer, progress, notifications);
             var games = new List<GameScoreTarget>
             {
                 new GameScoreTarget("id-1", "Balatro"),
-                new GameScoreTarget("id-2", "Blocked Game"),
+                new GameScoreTarget("id-2", "Blocked Game", criticScore: 88, communityScore: 77),
                 new GameScoreTarget("id-3", "Third Game")
             };
 
@@ -256,6 +257,8 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(1, progress.StopCount);
             Assert.Equal(2, env.Handler.PageRequests.Count());
             Assert.DoesNotContain(env.Handler.PageRequests, r => r.Uri.AbsolutePath.Contains("third-game"));
+            Assert.Equal((88, 77), writer.Scores["id-2"]);
+            Assert.False(writer.Links.ContainsKey("id-2"));
             Assert.False(writer.Scores.ContainsKey("id-3"));
             var notification = notifications.Active[ScoreSyncRunner.SyncNotificationId];
             Assert.Equal(NotificationSeverity.Error, notification.Severity);
@@ -434,6 +437,113 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(0, summary.Fetched);
             Assert.Equal(1, summary.Updated);
             Assert.Equal("https://www.metacritic.com/game/balatro/", writer.Links["id-1"]);
+        }
+
+        [Fact]
+        public async Task RunAsync_FoundPageWithoutScoresOrTbd_AddsNoLinkAndKeepsExistingScores()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["out-of-range"] = HttpResponses.Html(TestData.LoadFixture("game-page-out-of-range.html"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (77, 66);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Out of Range", criticScore: 77, communityScore: 66) },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(0, summary.Fetched);
+            Assert.Equal(0, summary.Updated);
+            Assert.Equal(0, writer.UpdateCallCount);
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.Equal((77, 66), writer.Scores["id-1"]);
+            Assert.False(writer.Links.ContainsKey("id-1"));
+        }
+
+        [Fact]
+        public async Task RunAsync_TbdClearedScoreStillCountsAsMissingForLaterSync()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["upcoming"] = HttpResponses.Html(CreatePage(null, 7.5, criticScoreIsTbd: true))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (85, 75);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Upcoming", criticScore: 85, communityScore: 75) },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(((int?)null, (int?)75), writer.Scores["id-1"]);
+            var link = writer.Links["id-1"];
+            var afterSync = new GameScoreTarget(
+                "id-1",
+                "Upcoming",
+                new[] { link },
+                criticScore: null,
+                communityScore: 75);
+
+            Assert.True(SyncTargets.HasMissingScore(afterSync));
+            Assert.Contains(SyncTargets.WithMissingScores(new[] { afterSync }), game => game.Id == "id-1");
+        }
+
+        [Fact]
+        public async Task RunAsync_NotFound_KeepsExistingScoresAndDoesNotAddLink()
+        {
+            var env = CreateEnvironment(new Dictionary<string, HttpResponseMessage>());
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (88, 77);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Missing Game", criticScore: 88, communityScore: 77) },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(1, summary.NotFound);
+            Assert.Equal(0, writer.UpdateCallCount);
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.Equal((88, 77), writer.Scores["id-1"]);
+            Assert.False(writer.Links.ContainsKey("id-1"));
+        }
+
+        [Fact]
+        public async Task RunAsync_NetworkError_KeepsExistingScoresAndStops()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["failing-game"] = HttpResponses.Status(HttpStatusCode.InternalServerError)
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (88, 77);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Failing Game", criticScore: 88, communityScore: 77) },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.True(summary.Stopped);
+            Assert.Equal(0, writer.UpdateCallCount);
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.Equal((88, 77), writer.Scores["id-1"]);
+            Assert.False(writer.Links.ContainsKey("id-1"));
         }
 
         [Fact]

@@ -32,14 +32,45 @@ namespace MetacriticScore.Core
         /// </summary>
         public int CacheRetentionDays { get; set; } = DefaultCacheRetentionDays;
 
+        /// <summary>
+        /// Gets or sets the user-configured Playnite-to-Metacritic platform mappings in
+        /// priority order (highest priority first).
+        /// </summary>
+        public List<PlatformMapping> PlatformMappings { get; set; } = new List<PlatformMapping>();
+
+        /// <summary>
+        /// Gets or sets the Metacritic platform identifier used when none of a game's
+        /// Playnite platforms is mapped. <c>null</c> (also the default) uses Metacritic's
+        /// platformless default game page.
+        /// </summary>
+        public string? DefaultMetacriticPlatform { get; set; }
+
         public PluginSettings Clone()
         {
-            return new PluginSettings
+            var clone = new PluginSettings
             {
                 OnlineLookupEnabled = OnlineLookupEnabled,
                 RequestIntervalSeconds = RequestIntervalSeconds,
-                CacheRetentionDays = CacheRetentionDays
+                CacheRetentionDays = CacheRetentionDays,
+                DefaultMetacriticPlatform = DefaultMetacriticPlatform
             };
+
+            if (PlatformMappings != null)
+            {
+                foreach (var mapping in PlatformMappings)
+                {
+                    if (mapping != null)
+                    {
+                        clone.PlatformMappings.Add(new PlatformMapping
+                        {
+                            PlaynitePlatform = mapping.PlaynitePlatform,
+                            MetacriticPlatform = mapping.MetacriticPlatform
+                        });
+                    }
+                }
+            }
+
+            return clone;
         }
 
         public List<string> Validate()
@@ -53,6 +84,39 @@ namespace MetacriticScore.Core
             if (CacheRetentionDays < MinCacheRetentionDays || CacheRetentionDays > MaxCacheRetentionDays)
             {
                 errors.Add($"Cache retention must be between {MinCacheRetentionDays} and {MaxCacheRetentionDays} days.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(DefaultMetacriticPlatform) &&
+                !MetacriticPlatform.IsValidPlatformId(DefaultMetacriticPlatform!.Trim().ToLowerInvariant()))
+            {
+                errors.Add(
+                    $"Default platform must be a valid Metacritic platform identifier or none (was '{DefaultMetacriticPlatform}').");
+            }
+
+            var seenPlatforms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (PlatformMappings != null)
+            {
+                foreach (var mapping in PlatformMappings)
+                {
+                    if (mapping == null || string.IsNullOrWhiteSpace(mapping.PlaynitePlatform))
+                    {
+                        errors.Add("Every platform mapping must name a Playnite platform.");
+                        continue;
+                    }
+
+                    var playnitePlatform = mapping.PlaynitePlatform.Trim();
+                    if (!seenPlatforms.Add(playnitePlatform))
+                    {
+                        errors.Add($"Playnite platform '{playnitePlatform}' is mapped more than once.");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(mapping.MetacriticPlatform) &&
+                        !MetacriticPlatform.IsValidPlatformId(mapping.MetacriticPlatform!.Trim().ToLowerInvariant()))
+                    {
+                        errors.Add(
+                            $"Metacritic platform '{mapping.MetacriticPlatform}' for Playnite platform '{playnitePlatform}' is invalid.");
+                    }
+                }
             }
 
             return errors;

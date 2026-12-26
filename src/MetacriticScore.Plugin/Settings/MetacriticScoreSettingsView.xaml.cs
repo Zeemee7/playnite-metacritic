@@ -12,6 +12,26 @@ namespace MetacriticScore.Plugin.Settings
             InitializeComponent();
         }
 
+        private void MovePlatformUp_Click(object sender, RoutedEventArgs e)
+        {
+            MovePlatform(sender, -1);
+        }
+
+        private void MovePlatformDown_Click(object sender, RoutedEventArgs e)
+        {
+            MovePlatform(sender, 1);
+        }
+
+        private void MovePlatform(object sender, int offset)
+        {
+            if (sender is FrameworkElement element &&
+                element.DataContext is PlatformMappingRow row &&
+                DataContext is PluginSettingsViewModel viewModel)
+            {
+                viewModel.MoveMapping(row, offset);
+            }
+        }
+
         private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
         {
             try

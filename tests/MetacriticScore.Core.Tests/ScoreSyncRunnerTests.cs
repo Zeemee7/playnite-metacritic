@@ -33,12 +33,17 @@ namespace MetacriticScore.Core.Tests
 
         private static PluginSettings EnabledSettings()
         {
-            return new PluginSettings
+            var settings = new PluginSettings
             {
                 OnlineLookupEnabled = true,
                 RequestIntervalSeconds = 2,
                 CacheRetentionDays = 7
             };
+            settings.PlatformMappings.Add(
+                new PlatformMapping { PlaynitePlatform = "PC (Windows)", MetacriticPlatform = "pc" });
+            settings.PlatformMappings.Add(
+                new PlatformMapping { PlaynitePlatform = "Xbox Series X|S", MetacriticPlatform = "xbox-series-x" });
+            return settings;
         }
 
         private static string CreatePage(

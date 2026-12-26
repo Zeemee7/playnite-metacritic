@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MetacriticScore.Core;
 using Xunit;
@@ -6,67 +7,71 @@ namespace MetacriticScore.Core.Tests
 {
     public class MetacriticPlatformTests
     {
-        [Theory]
-        [InlineData("PC (Windows)", "pc")]
-        [InlineData("PC", "pc")]
-        [InlineData("Windows", "pc")]
-        [InlineData("PlayStation 5", "playstation-5")]
-        [InlineData("PS5", "playstation-5")]
-        [InlineData("Sony PlayStation 5", "playstation-5")]
-        [InlineData("PlayStation 4", "playstation-4")]
-        [InlineData("Nintendo Switch", "nintendo-switch")]
-        [InlineData("Nintendo Switch 2", "nintendo-switch-2")]
-        [InlineData("Xbox Series X|S", "xbox-series-x")]
-        [InlineData("Xbox Series X/S", "xbox-series-x")]
-        [InlineData("Xbox Series X", "xbox-series-x")]
-        [InlineData("Xbox One", "xbox-one")]
-        [InlineData("Xbox 360", "xbox-360")]
-        [InlineData("iOS (iPhone/iPad)", "ios-iphoneipad")]
-        [InlineData("Android", "android")]
-        [InlineData("Mac", "mac")]
-        [InlineData("Linux", "linux")]
-        [InlineData("Wii U", "wii-u")]
-        [InlineData("PlayStation Vita", "playstation-vita")]
-        [InlineData("  playstation   5  ", "playstation-5")]
-        public void TryGetPlatformId_MapsCommonPlayniteNames(string platformName, string expected)
+        private static PluginSettings ConfiguredSettings(
+            string? defaultPlatform,
+            params (string PlaynitePlatform, string? MetacriticPlatform)[] mappings)
         {
-            Assert.True(MetacriticPlatform.TryGetPlatformId(platformName, out var platformId));
-            Assert.Equal(expected, platformId);
-        }
+            var settings = new PluginSettings { DefaultMetacriticPlatform = defaultPlatform };
+            foreach (var mapping in mappings)
+            {
+                settings.PlatformMappings.Add(
+                    new PlatformMapping
+                    {
+                        PlaynitePlatform = mapping.PlaynitePlatform,
+                        MetacriticPlatform = mapping.MetacriticPlatform
+                    });
+            }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData("   ")]
-        [InlineData("Unknown Platform")]
-        [InlineData("Commodore 64")]
-        public void TryGetPlatformId_UnknownNamesAreNotMapped(string? platformName)
-        {
-            Assert.False(MetacriticPlatform.TryGetPlatformId(platformName, out _));
+            return settings;
         }
 
         [Fact]
-        public void ResolvePlatform_LinkQueryPlatformWinsOverPlaynitePlatform()
+        public void KnownPlatformIds_ContainsExpectedIdentifiers()
+        {
+            Assert.Contains("pc", MetacriticPlatform.KnownPlatformIds);
+            Assert.Contains("playstation-5", MetacriticPlatform.KnownPlatformIds);
+            Assert.Contains("nintendo-switch", MetacriticPlatform.KnownPlatformIds);
+            Assert.Contains("xbox-series-x", MetacriticPlatform.KnownPlatformIds);
+            Assert.All(
+                MetacriticPlatform.KnownPlatformIds,
+                id => Assert.True(MetacriticPlatform.IsValidPlatformId(id)));
+            Assert.Equal(
+                MetacriticPlatform.KnownPlatformIds.Count,
+                new HashSet<string>(MetacriticPlatform.KnownPlatformIds, StringComparer.OrdinalIgnoreCase).Count);
+        }
+
+        [Fact]
+        public void ResolvePlatform_HasNoBuiltInPlaynitePlatformMapping()
+        {
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+
+            Assert.Null(MetacriticPlatform.ResolvePlatform(game, new PluginSettings()));
+        }
+
+        [Fact]
+        public void ResolvePlatform_LinkQueryPlatformWinsOverMappingAndDefault()
         {
             var game = new GameScoreTarget(
                 "1",
                 "Balatro",
                 new[] { "https://www.metacritic.com/game/balatro/?platform=playstation-5" },
                 platforms: new[] { "PC (Windows)" });
+            var settings = ConfiguredSettings("nintendo-switch", ("PC (Windows)", "pc"));
 
-            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
-        public void ResolvePlatform_LegacyLinkPlatformWinsOverPlaynitePlatform()
+        public void ResolvePlatform_LegacyLinkPlatformWinsOverMappingAndDefault()
         {
             var game = new GameScoreTarget(
                 "1",
                 "Balatro",
                 new[] { "https://www.metacritic.com/game/xbox-one/balatro/" },
                 platforms: new[] { "PC (Windows)" });
+            var settings = ConfiguredSettings("nintendo-switch", ("PC (Windows)", "pc"));
 
-            Assert.Equal("xbox-one", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("xbox-one", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
@@ -77,31 +82,89 @@ namespace MetacriticScore.Core.Tests
                 "Balatro",
                 new[] { "https://www.metacritic.com/game/balatro/critic-reviews/?platform=nintendo-switch" },
                 platforms: new[] { "PC (Windows)" });
+            var settings = ConfiguredSettings(null, ("PC (Windows)", "pc"));
 
-            Assert.Equal("nintendo-switch", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("nintendo-switch", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
-        public void ResolvePlatform_LinkWithoutPlatformDoesNotPreventPlaynitePlatform()
+        public void ResolvePlatform_LinkWithoutPlatformUsesConfiguredMapping()
         {
             var game = new GameScoreTarget(
                 "1",
                 "Balatro",
                 new[] { "https://www.metacritic.com/game/balatro/" },
                 platforms: new[] { "PC (Windows)" });
+            var settings = ConfiguredSettings("nintendo-switch", ("PC (Windows)", "pc"));
 
-            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
-        public void ResolvePlatform_UsesFirstMappedPlatformInPlayniteOrder()
+        public void ResolvePlatform_LinkWithoutPlatformUsesConfiguredDefaultWhenNoPlatformIsMapped()
         {
             var game = new GameScoreTarget(
                 "1",
                 "Balatro",
-                platforms: new[] { "Unknown Platform", "Xbox Series X|S", "PlayStation 5" });
+                new[] { "https://www.metacritic.com/game/balatro/" },
+                platforms: new[] { "Unknown Platform" });
+            var settings = ConfiguredSettings("nintendo-switch");
 
-            Assert.Equal("xbox-series-x", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("nintendo-switch", MetacriticPlatform.ResolvePlatform(game, settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_HighestPriorityMappingWinsRegardlessOfGamePlatformOrder()
+        {
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                platforms: new[] { "PlayStation 5", "Xbox Series X|S" });
+            var settings = ConfiguredSettings(
+                null,
+                ("Xbox Series X|S", "xbox-series-x"),
+                ("PlayStation 5", "playstation-5"));
+
+            Assert.Equal("xbox-series-x", MetacriticPlatform.ResolvePlatform(game, settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_ReorderingMappingsChangesSelectedPlatform()
+        {
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                platforms: new[] { "PlayStation 5", "Xbox Series X|S" });
+            var settings = ConfiguredSettings(
+                null,
+                ("PlayStation 5", "playstation-5"),
+                ("Xbox Series X|S", "xbox-series-x"));
+
+            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game, settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_UnmappedEntriesAreSkipped()
+        {
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                platforms: new[] { "PC (Windows)", "PlayStation 5" });
+            var settings = ConfiguredSettings(
+                null,
+                ("PC (Windows)", null),
+                ("PlayStation 5", "playstation-5"));
+
+            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game, settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_ConfiguredMappingWinsOverConfiguredDefault()
+        {
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var settings = ConfiguredSettings("nintendo-switch", ("PC (Windows)", "pc"));
+
+            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
@@ -117,12 +180,13 @@ namespace MetacriticScore.Core.Tests
                     "https://www.metacritic.com/game/balatro/?platform=playstation-5"
                 },
                 platforms: new[] { "Nintendo Switch" });
+            var settings = ConfiguredSettings(null, ("Nintendo Switch", "nintendo-switch"));
 
-            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
-        public void ResolvePlatform_InvalidOrEmptyQueryPlatformFallsBackToPlaynitePlatform()
+        public void ResolvePlatform_InvalidOrEmptyQueryPlatformFallsBackToConfiguredMapping()
         {
             var game = new GameScoreTarget(
                 "1",
@@ -133,23 +197,59 @@ namespace MetacriticScore.Core.Tests
                     "https://www.metacritic.com/game/balatro/?platform=not_valid"
                 },
                 platforms: new[] { "PlayStation 5" });
+            var settings = ConfiguredSettings(null, ("PlayStation 5", "playstation-5"));
 
-            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game));
+            Assert.Equal("playstation-5", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
-        public void ResolvePlatform_NoPlatformOrUnmappedPlatforms_ReturnsNull()
+        public void ResolvePlatform_NoMappedPlatformUsesConfiguredDefaultIncludingGamesWithoutPlatform()
         {
-            Assert.Null(MetacriticPlatform.ResolvePlatform(new GameScoreTarget("1", "Game")));
+            var settings = ConfiguredSettings("nintendo-switch");
+
+            Assert.Equal(
+                "nintendo-switch",
+                MetacriticPlatform.ResolvePlatform(
+                    new GameScoreTarget("1", "Game", platforms: new[] { "Unknown Platform" }),
+                    settings));
+            Assert.Equal(
+                "nintendo-switch",
+                MetacriticPlatform.ResolvePlatform(new GameScoreTarget("1", "Game"), settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_NoMappingAndNoDefaultReturnsNull()
+        {
+            var settings = new PluginSettings();
+
+            Assert.Null(MetacriticPlatform.ResolvePlatform(new GameScoreTarget("1", "Game"), settings));
             Assert.Null(
                 MetacriticPlatform.ResolvePlatform(
-                    new GameScoreTarget("1", "Game", platforms: new[] { "Unknown Platform" })));
+                    new GameScoreTarget("1", "Game", platforms: new[] { "Unknown Platform" }),
+                    settings));
+        }
+
+        [Fact]
+        public void ResolvePlatform_PlatformNameMatchingIsCaseInsensitive()
+        {
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { " pc " });
+            var settings = ConfiguredSettings(null, ("PC", "pc"));
+
+            Assert.Equal("pc", MetacriticPlatform.ResolvePlatform(game, settings));
         }
 
         [Fact]
         public void ResolvePlatform_NullGameThrows()
         {
-            Assert.Throws<System.ArgumentNullException>(() => MetacriticPlatform.ResolvePlatform(null!));
+            Assert.Throws<ArgumentNullException>(
+                () => MetacriticPlatform.ResolvePlatform(null!, new PluginSettings()));
+        }
+
+        [Fact]
+        public void ResolvePlatform_NullSettingsThrows()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => MetacriticPlatform.ResolvePlatform(new GameScoreTarget("1", "Game"), null!));
         }
     }
 }

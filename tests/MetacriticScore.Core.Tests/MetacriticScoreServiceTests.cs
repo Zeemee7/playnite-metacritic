@@ -35,12 +35,36 @@ namespace MetacriticScore.Core.Tests
 
         private static PluginSettings EnabledSettings(int interval = 2, int cacheDays = 7)
         {
-            return new PluginSettings
+            return SettingsWithMappings(
+                null,
+                ("PC (Windows)", "pc"),
+                ("PlayStation 5", "playstation-5"),
+                ("Xbox Series X|S", "xbox-series-x"),
+                ("Nintendo Switch", "nintendo-switch"));
+        }
+
+        private static PluginSettings SettingsWithMappings(
+            string? defaultPlatform,
+            params (string PlaynitePlatform, string? MetacriticPlatform)[] mappings)
+        {
+            var settings = new PluginSettings
             {
                 OnlineLookupEnabled = true,
-                RequestIntervalSeconds = interval,
-                CacheRetentionDays = cacheDays
+                RequestIntervalSeconds = 2,
+                CacheRetentionDays = 7,
+                DefaultMetacriticPlatform = defaultPlatform
             };
+            foreach (var mapping in mappings)
+            {
+                settings.PlatformMappings.Add(
+                    new PlatformMapping
+                    {
+                        PlaynitePlatform = mapping.PlaynitePlatform,
+                        MetacriticPlatform = mapping.MetacriticPlatform
+                    });
+            }
+
+            return settings;
         }
 
         private MetacriticScoreService CreateService(FakePageClient client, IScoreCache? cache = null)
@@ -515,6 +539,191 @@ namespace MetacriticScore.Core.Tests
             Assert.False(result.FromCache);
             Assert.Equal(90, result.CriticScore);
             Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_HigherPriorityMappingWinsRegardlessOfGamePlatformOrder()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "xbox-series-x");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                platforms: new[] { "PlayStation 5", "Xbox Series X|S" });
+            var settings = SettingsWithMappings(
+                null,
+                ("Xbox Series X|S", "xbox-series-x"),
+                ("PlayStation 5", "playstation-5"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("xbox-series-x", result.Platform);
+            Assert.Equal(new[] { "xbox-series-x" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_UnmappedGamePlatform_UsesConfiguredDefault()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "nintendo-switch");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "Unknown Platform" });
+            var settings = SettingsWithMappings(
+                "nintendo-switch",
+                ("PC (Windows)", "pc"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("nintendo-switch", result.Platform);
+            Assert.Equal(
+                "https://www.metacritic.com/game/balatro/?platform=nintendo-switch",
+                result.MetacriticUrl);
+            Assert.Equal(new[] { "nintendo-switch" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_NoGamePlatform_UsesConfiguredDefault()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "nintendo-switch");
+            var service = CreateService(client);
+            var settings = SettingsWithMappings("nintendo-switch");
+
+            var result = await service.LookupAsync(
+                new GameScoreTarget("1", "Balatro"),
+                settings,
+                CancellationToken.None);
+
+            Assert.Equal("nintendo-switch", result.Platform);
+            Assert.Equal(new[] { "nintendo-switch" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_MappedPlatformWinsOverConfiguredDefault()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "pc");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var settings = SettingsWithMappings("nintendo-switch", ("PC (Windows)", "pc"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal("pc", result.Platform);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_LinkPlatformWinsOverMappingAndConfiguredDefault()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "playstation-5");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/balatro/?platform=playstation-5" },
+                platforms: new[] { "PC (Windows)" });
+            var settings = SettingsWithMappings("nintendo-switch", ("PC (Windows)", "pc"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal("playstation-5", result.Platform);
+            Assert.Equal(new[] { "playstation-5" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_SelectedPlatformNotFound_DoesNotFallBackToNextPriorityOrDefault()
+        {
+            var client = new FakePageClient()
+                .With("balatro", PageFetchResult.NotFound(), "pc")
+                .With("balatro", PageFetchResult.Found(80, 7.5), "playstation-5")
+                .With("balatro", PageFetchResult.Found(70, 6.5), "nintendo-switch");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                platforms: new[] { "PlayStation 5", "PC (Windows)" });
+            var settings = SettingsWithMappings(
+                "nintendo-switch",
+                ("PC (Windows)", "pc"),
+                ("PlayStation 5", "playstation-5"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
+            Assert.Null(result.CriticScore);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_MappedPlatformNotFound_DoesNotFallBackToConfiguredDefault()
+        {
+            var client = new FakePageClient()
+                .With("balatro", PageFetchResult.NotFound(), "pc")
+                .With("balatro", PageFetchResult.Found(70, 6.5), "nintendo-switch");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var settings = SettingsWithMappings("nintendo-switch", ("PC (Windows)", "pc"));
+
+            var result = await service.LookupAsync(game, settings, CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_DifferentPlaynitePlatformsMappedToSameIdentifierShareCache()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "pc");
+            var service = CreateService(client);
+            var settings = SettingsWithMappings(
+                null,
+                ("PC (Windows)", "pc"),
+                ("Windows", "pc"));
+            var firstGame = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var secondGame = new GameScoreTarget("2", "Balatro", platforms: new[] { "Windows" });
+
+            var first = await service.LookupAsync(firstGame, settings, CancellationToken.None);
+            var second = await service.LookupAsync(secondGame, settings, CancellationToken.None);
+
+            Assert.False(first.FromCache);
+            Assert.True(second.FromCache);
+            Assert.Equal("pc", second.Platform);
+            Assert.Equal(90, second.CriticScore);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_ChangingMappingAppliesToSubsequentLookups()
+        {
+            var client = new FakePageClient()
+                .With("balatro", PageFetchResult.Found(90, 8.4), "pc")
+                .With("balatro", PageFetchResult.Found(80, 7.5), "playstation-5");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var pcSettings = SettingsWithMappings(null, ("PC (Windows)", "pc"));
+            var ps5Settings = SettingsWithMappings(null, ("PC (Windows)", "playstation-5"));
+
+            var first = await service.LookupAsync(game, pcSettings, CancellationToken.None);
+            var second = await service.LookupAsync(game, ps5Settings, CancellationToken.None);
+
+            Assert.Equal("pc", first.Platform);
+            Assert.Equal("playstation-5", second.Platform);
+            Assert.False(second.FromCache);
+            Assert.Equal(new[] { "pc", "playstation-5" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_DefaultNoneUsesPlatformlessDefaultPage()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(70, 6.0));
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "Unknown Platform" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Null(result.Platform);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", result.MetacriticUrl);
+            Assert.Equal(new string?[] { null }, client.RequestedPlatforms);
         }
 
         [Theory]

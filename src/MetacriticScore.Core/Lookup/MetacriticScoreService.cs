@@ -57,7 +57,7 @@ namespace MetacriticScore.Core
             var now = clock();
             var maxAge = settings.GetCacheRetention();
             var interval = settings.GetRequestInterval();
-            var platform = MetacriticPlatform.ResolvePlatform(game);
+            var platform = MetacriticPlatform.ResolvePlatform(game, settings);
             ScoreLookupResult? lastNotFound = null;
 
             foreach (var slug in candidates)

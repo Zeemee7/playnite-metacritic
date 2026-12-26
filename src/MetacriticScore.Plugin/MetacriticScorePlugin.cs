@@ -204,6 +204,17 @@ namespace MetacriticScore.Plugin
                 GetPlatformNames(game));
         }
 
+        internal IReadOnlyList<string> GetLibraryPlatformNames()
+        {
+            return PlayniteApi.Database.Games
+                .Where(game => game != null)
+                .SelectMany(GetPlatformNames)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         private IEnumerable<string> GetPlatformNames(Game game)
         {
             if (game.Platforms != null && game.Platforms.Count > 0)

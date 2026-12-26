@@ -1,3 +1,5 @@
+> **Obsolete:** Superseded by [0021: Configure Metacritic platform mapping in plugin settings](../0021-user-configured-platform-mapping.md). The built-in mapping table, Playnite platform order and implicit platformless fallback were replaced by user-configured, priority-ordered mappings and a separate default platform. Platform verification, URL formats and per-platform caching remain in force via 0021.
+
 # 0019: Select Metacritic platform per game with a built-in mapping table
 
 ## Context

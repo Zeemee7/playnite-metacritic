@@ -125,6 +125,13 @@ namespace MetacriticScore.Plugin
                 Action = _ => StartSyncTargets(
                     SyncTargets.WithMissingScores(PlayniteApi.Database.Games.Select(ToTarget)))
             };
+
+            yield return new MainMenuItem
+            {
+                Description = "Clear Critic and Community scores not fetched from Metacritic",
+                MenuSection = "@" + MenuSectionName,
+                Action = _ => StartClearNonMetacriticScores()
+            };
         }
 
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
@@ -263,6 +270,80 @@ namespace MetacriticScore.Plugin
             catch (Exception exception)
             {
                 log.Warn($"Could not show Metacritic score confirmation dialog: {exception.Message}");
+                return false;
+            }
+        }
+
+        private void StartClearNonMetacriticScores()
+        {
+            var targets = PlayniteApi.Database.Games
+                .Select(ToTarget)
+                .ToList();
+            var affectedCount = SyncTargets.WithNonMetacriticScores(targets).Count;
+
+            if (affectedCount == 0)
+            {
+                notificationSink.Remove(ScoreClearRunner.NotificationId);
+                notificationSink.Show(
+                    ScoreClearRunner.NotificationId,
+                    ScoreClearRunner.NoScoresMessage,
+                    NotificationSeverity.Info);
+                log.Info(ScoreClearRunner.NoScoresMessage);
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref syncInProgress, 1, 0) != 0)
+            {
+                notificationSink.Show(
+                    ScoreSyncRunner.SyncNotificationId,
+                    "A Metacritic Score operation is already running.",
+                    NotificationSeverity.Info);
+                return;
+            }
+
+            if (!ConfirmClearScores(affectedCount))
+            {
+                log.Info($"Clearing scores not fetched from Metacritic for {affectedCount} games was cancelled by the user.");
+                Interlocked.Exchange(ref syncInProgress, 0);
+                return;
+            }
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var runner = new ScoreClearRunner(scoreWriter, notificationSink, log);
+                    await runner.RunAsync(targets, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    log.Error(exception, "Clearing scores not fetched from Metacritic failed unexpectedly.");
+                    notificationSink.Show(
+                        ScoreClearRunner.NotificationId,
+                        $"Metacritic Score: Clearing scores failed: {exception.Message}",
+                        NotificationSeverity.Error);
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref syncInProgress, 0);
+                }
+            });
+        }
+
+        private bool ConfirmClearScores(int gameCount)
+        {
+            try
+            {
+                var result = PlayniteApi.Dialogs.ShowMessage(
+                    SyncTargets.FormatClearConfirmationMessage(gameCount),
+                    "Metacritic Score",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                return result == MessageBoxResult.Yes;
+            }
+            catch (Exception exception)
+            {
+                log.Warn($"Could not show Metacritic score clearing confirmation dialog: {exception.Message}");
                 return false;
             }
         }

@@ -69,6 +69,23 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public void StoreAndReload_PreservesTbdFlags()
+        {
+            var log = new FakeLog();
+            var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            var cache = new ScoreCache(cachePath, log);
+            cache.Store("balatro", null, 8.1, now, criticScoreIsTbd: true);
+
+            var reloaded = new ScoreCache(cachePath, log);
+
+            Assert.True(reloaded.TryGet("balatro", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.True(result.CriticScoreIsTbd);
+            Assert.False(result.UserScoreIsTbd);
+            Assert.Null(result.CriticScore);
+            Assert.Equal(8.1, result.UserScore);
+        }
+
+        [Fact]
         public void TryGet_ExpiresEntriesAfterMaxAge()
         {
             var log = new FakeLog();

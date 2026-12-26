@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -129,10 +128,22 @@ namespace MetacriticScore.Core
                     {
                         case ScoreLookupOutcome.Found:
                             var changed = false;
-                            if (result.CriticScore.HasValue || result.CommunityScore.HasValue)
+                            var hasScores = result.CriticScore.HasValue || result.CommunityScore.HasValue;
+                            if (hasScores)
                             {
                                 summary.Fetched++;
-                                if (writer.UpdateScores(game.Id, result.CriticScore, result.CommunityScore))
+                            }
+
+                            if (hasScores || result.CriticScoreIsTbd || result.CommunityScoreIsTbd)
+                            {
+                                var criticScore = result.CriticScoreIsTbd
+                                    ? null
+                                    : result.CriticScore ?? game.CriticScore;
+                                var communityScore = result.CommunityScoreIsTbd
+                                    ? null
+                                    : result.CommunityScore ?? game.CommunityScore;
+
+                                if (writer.UpdateScores(game.Id, criticScore, communityScore))
                                 {
                                     changed = true;
                                 }
@@ -140,7 +151,7 @@ namespace MetacriticScore.Core
 
                             if (linkWriter != null &&
                                 result.MetacriticUrl != null &&
-                                !HasMetacriticLink(game))
+                                !SyncTargets.HasMetacriticLink(game))
                             {
                                 if (linkWriter.AddMetacriticLink(game.Id, result.MetacriticUrl))
                                 {
@@ -154,8 +165,10 @@ namespace MetacriticScore.Core
                             }
 
                             log.Debug(
-                                $"Metacritic scores for '{game.Name}': critic={result.CriticScore?.ToString() ?? "-"}, " +
-                                $"community={result.CommunityScore?.ToString() ?? "-"}{(result.FromCache ? " (cached)" : string.Empty)}.");
+                                $"Metacritic scores for '{game.Name}': " +
+                                $"critic={FormatScore(result.CriticScore, result.CriticScoreIsTbd)}, " +
+                                $"community={FormatScore(result.CommunityScore, result.CommunityScoreIsTbd)}" +
+                                $"{(result.FromCache ? " (cached)" : string.Empty)}.");
                             break;
 
                         case ScoreLookupOutcome.NotFound:
@@ -230,9 +243,14 @@ namespace MetacriticScore.Core
             return summary;
         }
 
-        private static bool HasMetacriticLink(GameScoreTarget game)
+        private static string FormatScore(int? score, bool isTbd)
         {
-            return game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link, out _));
+            if (isTbd)
+            {
+                return "tbd";
+            }
+
+            return score?.ToString() ?? "-";
         }
     }
 }

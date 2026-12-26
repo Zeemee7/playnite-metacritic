@@ -199,15 +199,15 @@ namespace MetacriticScore.Core.Tests
             UpdateCallCount++;
             Scores.TryGetValue(gameId, out var current);
             var changed = false;
-            if (criticScore.HasValue && current.Critic != criticScore.Value)
+            if (current.Critic != criticScore)
             {
-                current.Critic = criticScore.Value;
+                current.Critic = criticScore;
                 changed = true;
             }
 
-            if (communityScore.HasValue && current.Community != communityScore.Value)
+            if (current.Community != communityScore)
             {
-                current.Community = communityScore.Value;
+                current.Community = communityScore;
                 changed = true;
             }
 

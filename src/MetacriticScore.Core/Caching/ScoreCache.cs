@@ -45,12 +45,24 @@ namespace MetacriticScore.Core
                     return false;
                 }
 
-                result = ScoreLookupResult.Found(entry.CriticScore, entry.UserScore, entry.Slug ?? slug, true);
+                result = ScoreLookupResult.Found(
+                    entry.CriticScore,
+                    entry.UserScore,
+                    entry.Slug ?? slug,
+                    true,
+                    entry.CriticScoreIsTbd,
+                    entry.UserScoreIsTbd);
                 return true;
             }
         }
 
-        public void Store(string slug, int? criticScore, double? userScore, DateTimeOffset now)
+        public void Store(
+            string slug,
+            int? criticScore,
+            double? userScore,
+            DateTimeOffset now,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false)
         {
             lock (syncRoot)
             {
@@ -61,6 +73,8 @@ namespace MetacriticScore.Core
                     Found = true,
                     CriticScore = criticScore,
                     UserScore = userScore,
+                    CriticScoreIsTbd = criticScoreIsTbd,
+                    UserScoreIsTbd = userScoreIsTbd,
                     RetrievedAtUtcTicks = now.UtcTicks
                 };
 
@@ -160,6 +174,12 @@ namespace MetacriticScore.Core
 
             [DataMember(Name = "userScore")]
             public double? UserScore { get; set; }
+
+            [DataMember(Name = "criticScoreIsTbd")]
+            public bool CriticScoreIsTbd { get; set; }
+
+            [DataMember(Name = "userScoreIsTbd")]
+            public bool UserScoreIsTbd { get; set; }
 
             [DataMember(Name = "retrievedAtUtcTicks")]
             public long RetrievedAtUtcTicks { get; set; }

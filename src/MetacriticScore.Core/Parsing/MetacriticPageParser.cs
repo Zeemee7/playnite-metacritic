@@ -12,11 +12,18 @@ namespace MetacriticScore.Core
 {
     public sealed class ParsedMetacriticPage
     {
-        public ParsedMetacriticPage(bool isRecognized, int? criticScore, double? userScore)
+        public ParsedMetacriticPage(
+            bool isRecognized,
+            int? criticScore,
+            double? userScore,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false)
         {
             IsRecognized = isRecognized;
             CriticScore = criticScore;
             UserScore = userScore;
+            CriticScoreIsTbd = criticScoreIsTbd;
+            UserScoreIsTbd = userScoreIsTbd;
         }
 
         /// <summary>
@@ -27,6 +34,16 @@ namespace MetacriticScore.Core
         public int? CriticScore { get; }
 
         public double? UserScore { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether Metacritic explicitly reports the Metascore as "tbd".
+        /// </summary>
+        public bool CriticScoreIsTbd { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether Metacritic explicitly reports the User Score as "tbd".
+        /// </summary>
+        public bool UserScoreIsTbd { get; }
     }
 
     /// <summary>
@@ -44,7 +61,7 @@ namespace MetacriticScore.Core
 
         private static readonly Regex ProductScoreBlockPattern = new Regex(
             "data-testid\\s*=\\s*[\"']global-score-header[\"'][^>]*>\\s*(?<header>[^<]+?)\\s*<" +
-            ".*?data-testid\\s*=\\s*[\"'](?:global-score-value|global-score-tbd)[\"'][^>]*>\\s*(?<value>[^<]+?)\\s*<",
+            ".*?data-testid\\s*=\\s*[\"'](?<kind>global-score-value|global-score-tbd)[\"'][^>]*>\\s*(?<value>[^<]*?)\\s*<",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
         public static ParsedMetacriticPage Parse(string html)
@@ -58,6 +75,8 @@ namespace MetacriticScore.Core
             int? jsonLdCriticScore = null;
             int? domCriticScore = null;
             double? domUserScore = null;
+            var domCriticScoreIsTbd = false;
+            var domUserScoreIsTbd = false;
 
             var scripts = JsonLdScriptPattern.Matches(html);
             foreach (Match script in scripts)
@@ -113,19 +132,33 @@ namespace MetacriticScore.Core
                 var value = WebUtility.HtmlDecode(match.Groups["value"].Value)
                     .Replace('\u00A0', ' ')
                     .Trim();
+                var isTbd = match.Groups["kind"].Value.Equals("global-score-tbd", StringComparison.OrdinalIgnoreCase) ||
+                            value.Equals("tbd", StringComparison.OrdinalIgnoreCase);
 
                 if (header.Equals("Metascore", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (TryParseDouble(value, out var parsed) && parsed >= 0 && parsed <= 100)
+                    if (isTbd)
+                    {
+                        domCriticScoreIsTbd = true;
+                        domCriticScore = null;
+                    }
+                    else if (TryParseDouble(value, out var parsed) && parsed >= 0 && parsed <= 100)
                     {
                         domCriticScore = (int)Math.Round(parsed, MidpointRounding.AwayFromZero);
+                        domCriticScoreIsTbd = false;
                     }
                 }
                 else if (header.Equals("User score", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (TryParseDouble(value, out var parsed) && parsed >= 0 && parsed <= 10)
+                    if (isTbd)
+                    {
+                        domUserScoreIsTbd = true;
+                        domUserScore = null;
+                    }
+                    else if (TryParseDouble(value, out var parsed) && parsed >= 0 && parsed <= 10)
                     {
                         domUserScore = parsed;
+                        domUserScoreIsTbd = false;
                     }
                 }
             }
@@ -135,7 +168,12 @@ namespace MetacriticScore.Core
                 return new ParsedMetacriticPage(false, null, null);
             }
 
-            return new ParsedMetacriticPage(true, domCriticScore ?? jsonLdCriticScore, domUserScore);
+            return new ParsedMetacriticPage(
+                true,
+                domCriticScoreIsTbd ? null : domCriticScore ?? jsonLdCriticScore,
+                domUserScore,
+                domCriticScoreIsTbd,
+                domUserScoreIsTbd);
         }
 
         private static bool TryParseDouble(string value, out double parsed)

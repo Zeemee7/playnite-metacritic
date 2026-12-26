@@ -1,3 +1,5 @@
+> **Obsolete:** Superseded by [0016: Score mapping and clearing scores reported as "tbd"](../0016-score-mapping-and-tbd-clearing.md). Metacritic reporting "tbd" now clears the corresponding existing Playnite score instead of leaving existing scores unchanged.
+
 # 0004: Score mapping into Playnite fields
 
 ## Context

@@ -106,6 +106,28 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task LookupAsync_TbdScores_PropagateFlagsAndAreCached()
+        {
+            var client = new FakePageClient()
+                .With("upcoming", PageFetchResult.Found(null, 8.1, criticScoreIsTbd: true));
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Upcoming");
+
+            var first = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+            var second = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, first.Outcome);
+            Assert.True(first.CriticScoreIsTbd);
+            Assert.False(first.CommunityScoreIsTbd);
+            Assert.Null(first.CriticScore);
+            Assert.Equal(81, first.CommunityScore);
+            Assert.True(second.FromCache);
+            Assert.True(second.CriticScoreIsTbd);
+            Assert.Equal(81, second.CommunityScore);
+            Assert.Single(client.RequestedSlugs);
+        }
+
+        [Fact]
         public async Task LookupAsync_CacheExpiry_CallsClientAgain()
         {
             var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4));

@@ -77,8 +77,20 @@ namespace MetacriticScore.Core
                 switch (page.Outcome)
                 {
                     case PageFetchOutcome.Found:
-                        cache.Store(slug, page.CriticScore, page.UserScore, clock());
-                        return ScoreLookupResult.Found(page.CriticScore, page.UserScore, slug);
+                        cache.Store(
+                            slug,
+                            page.CriticScore,
+                            page.UserScore,
+                            clock(),
+                            page.CriticScoreIsTbd,
+                            page.UserScoreIsTbd);
+                        return ScoreLookupResult.Found(
+                            page.CriticScore,
+                            page.UserScore,
+                            slug,
+                            false,
+                            page.CriticScoreIsTbd,
+                            page.UserScoreIsTbd);
 
                     case PageFetchOutcome.NotFound:
                         lastNotFound = ScoreLookupResult.NotFound(slug: slug);

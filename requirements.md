@@ -13,13 +13,18 @@
   3. If still no match is found, ignore common edition/version suffixes and trailing parentheticals (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
 - If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite.
 - On a successful match, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links.
+- If Metacritic reports "tbd" for one or both of the scores, respective existing scores are cleared.
 
 ## User interface
 - It is possible to get Metacritic scores for
   - a single game
   - all games that match the current filter
-  - all games with missing metacritic scores (critic or user score not fetched **from Metacritic**)
+  - all games with missing metacritic scores. These are all games for which one of the statements is true:
+    - There is no critic score.
+    - There is no community score.
+    - The scores are there, but they have not been fetched **from Metacritic**.
 - If the Metacritic score is about to be fetched for more than 50 games, the user is prompted (via dialog) to confirm it.
+- It is possible to clear critic and community score of all games where they have not been fetched from Metacritic.
 
 ## Playnite extension
 - It is a plugin, not a script (see the [Playnite extension introduction](https://api.playnite.link/docs/tutorials/extensions/intro.html) for a reasoning).

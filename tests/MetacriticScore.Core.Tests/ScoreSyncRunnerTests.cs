@@ -41,21 +41,31 @@ namespace MetacriticScore.Core.Tests
             };
         }
 
-        private static string CreatePage(int? metascore, double? userScore)
+        private static string CreatePage(
+            int? metascore,
+            double? userScore,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false)
         {
             var jsonLd = metascore.HasValue
                 ? "<script type=\"application/ld+json\">{\"@type\":\"VideoGame\",\"aggregateRating\":{\"name\":\"Metascore\",\"ratingValue\":" +
                   metascore.Value +
                   "}}</script>"
                 : string.Empty;
-            var metaBlock = metascore.HasValue
+            var metaBlock = criticScoreIsTbd
                 ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
-                  "<span data-testid=\"global-score-value\">" + metascore.Value + "</span></div>"
-                : string.Empty;
-            var userBlock = userScore.HasValue
+                  "<span data-testid=\"global-score-tbd\">tbd</span></div>"
+                : metascore.HasValue
+                    ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
+                      "<span data-testid=\"global-score-value\">" + metascore.Value + "</span></div>"
+                    : string.Empty;
+            var userBlock = userScoreIsTbd
                 ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
-                  "<span data-testid=\"global-score-value\">" + userScore.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</span></div>"
-                : string.Empty;
+                  "<span data-testid=\"global-score-tbd\">tbd</span></div>"
+                : userScore.HasValue
+                    ? "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
+                      "<span data-testid=\"global-score-value\">" + userScore.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</span></div>"
+                    : string.Empty;
             return "<html><head>" + jsonLd + "</head><body>" + metaBlock + userBlock + "</body></html>";
         }
 
@@ -336,6 +346,42 @@ namespace MetacriticScore.Core.Tests
 
             Assert.Equal(1, summary.Fetched);
             Assert.Equal((80, (int?)null), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+        }
+
+        [Fact]
+        public async Task RunAsync_TbdScores_ClearRespectiveExistingScores()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["upcoming"] = HttpResponses.Html(TestData.LoadFixture("game-page-tbd.html")),
+                ["partial"] = HttpResponses.Html(CreatePage(null, 7.5, criticScoreIsTbd: true)),
+                ["critic-only"] = HttpResponses.Html(CreatePage(80, null))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (85, 70);
+            writer.Scores["id-2"] = (90, 70);
+            writer.Scores["id-3"] = (null, 60);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget>
+            {
+                new GameScoreTarget("id-1", "Upcoming", criticScore: 85, communityScore: 70),
+                new GameScoreTarget("id-2", "Partial", criticScore: 90, communityScore: 70),
+                new GameScoreTarget("id-3", "Critic Only", criticScore: null, communityScore: 60)
+            };
+
+            var summary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(3, summary.Processed);
+            Assert.Equal(2, summary.Fetched);
+            Assert.Equal(3, summary.Updated);
+            Assert.Equal(((int?)null, (int?)null), writer.Scores["id-1"]);
+            Assert.Equal(((int?)null, (int?)75), writer.Scores["id-2"]);
+            Assert.Equal(((int?)80, (int?)60), writer.Scores["id-3"]);
+            Assert.Equal("https://www.metacritic.com/game/upcoming/", writer.Links["id-1"]);
+            Assert.Equal("https://www.metacritic.com/game/partial/", writer.Links["id-2"]);
         }
 
         [Fact]

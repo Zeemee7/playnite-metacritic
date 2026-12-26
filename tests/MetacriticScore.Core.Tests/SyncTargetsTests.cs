@@ -74,5 +74,41 @@ namespace MetacriticScore.Core.Tests
         {
             Assert.Throws<ArgumentNullException>(() => SyncTargets.HasMissingScore(null!));
         }
+
+        [Fact]
+        public void FormatClearConfirmationMessage_IncludesGameCountAndConsequence()
+        {
+            var message = SyncTargets.FormatClearConfirmationMessage(42);
+
+            Assert.Contains("42", message);
+            Assert.Contains("Metacritic", message);
+            Assert.Contains("?", message);
+        }
+
+        [Fact]
+        public void WithNonMetacriticScores_SelectsOnlyGamesWithoutMetacriticLinkThatHaveScores()
+        {
+            var metacriticLink = new[] { "https://www.metacritic.com/game/complete/" };
+            var games = new[]
+            {
+                new GameScoreTarget("metacritic", "Metacritic", metacriticLink, criticScore: 90, communityScore: 84),
+                new GameScoreTarget("other-critic", "Other Critic", criticScore: 90, communityScore: null),
+                new GameScoreTarget("other-community", "Other Community", criticScore: null, communityScore: 84),
+                new GameScoreTarget("other-both", "Other Both", new[] { "https://example.com/game" }, criticScore: 70, communityScore: 60),
+                new GameScoreTarget("empty", "Empty")
+            };
+
+            var targets = SyncTargets.WithNonMetacriticScores(games);
+
+            Assert.Equal(
+                new[] { "other-critic", "other-community", "other-both" },
+                targets.Select(game => game.Id).ToArray());
+        }
+
+        [Fact]
+        public void HasNonMetacriticScores_NullGameThrows()
+        {
+            Assert.Throws<ArgumentNullException>(() => SyncTargets.HasNonMetacriticScores(null!));
+        }
     }
 }

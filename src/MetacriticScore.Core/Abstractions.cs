@@ -44,7 +44,8 @@ namespace MetacriticScore.Core
     public interface IGameScoreWriter
     {
         /// <summary>
-        /// Updates the game's scores with the non-null values and returns whether anything changed.
+        /// Writes the game's critic and community scores to the supplied values; a <c>null</c>
+        /// value clears the respective score. Returns whether anything changed.
         /// </summary>
         bool UpdateScores(string gameId, int? criticScore, int? communityScore);
     }
@@ -63,9 +64,16 @@ namespace MetacriticScore.Core
         bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result);
 
         /// <summary>
-        /// Stores the aggregate scores of a successful lookup. Negative results are deliberately not cached.
+        /// Stores the aggregate scores of a successful lookup, including whether each score was
+        /// reported as "tbd". Negative results are deliberately not cached.
         /// </summary>
-        void Store(string slug, int? criticScore, double? userScore, DateTimeOffset now);
+        void Store(
+            string slug,
+            int? criticScore,
+            double? userScore,
+            DateTimeOffset now,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false);
     }
 
     public interface IMetacriticPageClient
@@ -84,11 +92,19 @@ namespace MetacriticScore.Core
 
     public sealed class PageFetchResult
     {
-        private PageFetchResult(PageFetchOutcome outcome, int? criticScore, double? userScore, string? message)
+        private PageFetchResult(
+            PageFetchOutcome outcome,
+            int? criticScore,
+            double? userScore,
+            bool criticScoreIsTbd,
+            bool userScoreIsTbd,
+            string? message)
         {
             Outcome = outcome;
             CriticScore = criticScore;
             UserScore = userScore;
+            CriticScoreIsTbd = criticScoreIsTbd;
+            UserScoreIsTbd = userScoreIsTbd;
             Message = message;
         }
 
@@ -98,16 +114,30 @@ namespace MetacriticScore.Core
 
         public double? UserScore { get; }
 
+        public bool CriticScoreIsTbd { get; }
+
+        public bool UserScoreIsTbd { get; }
+
         public string? Message { get; }
 
-        public static PageFetchResult Found(int? criticScore, double? userScore)
+        public static PageFetchResult Found(
+            int? criticScore,
+            double? userScore,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false)
         {
-            return new PageFetchResult(PageFetchOutcome.Found, criticScore, userScore, null);
+            return new PageFetchResult(
+                PageFetchOutcome.Found,
+                criticScore,
+                userScore,
+                criticScoreIsTbd,
+                userScoreIsTbd,
+                null);
         }
 
         public static PageFetchResult NotFound()
         {
-            return new PageFetchResult(PageFetchOutcome.NotFound, null, null, null);
+            return new PageFetchResult(PageFetchOutcome.NotFound, null, null, false, false, null);
         }
 
         public static PageFetchResult DisallowedByRobots(string path)
@@ -116,17 +146,19 @@ namespace MetacriticScore.Core
                 PageFetchOutcome.DisallowedByRobots,
                 null,
                 null,
+                false,
+                false,
                 $"Metacritic's robots.txt does not allow automated access to {path}.");
         }
 
         public static PageFetchResult AccessBlocked(string message)
         {
-            return new PageFetchResult(PageFetchOutcome.AccessBlocked, null, null, message);
+            return new PageFetchResult(PageFetchOutcome.AccessBlocked, null, null, false, false, message);
         }
 
         public static PageFetchResult Error(string message)
         {
-            return new PageFetchResult(PageFetchOutcome.Error, null, null, message);
+            return new PageFetchResult(PageFetchOutcome.Error, null, null, false, false, message);
         }
     }
 }

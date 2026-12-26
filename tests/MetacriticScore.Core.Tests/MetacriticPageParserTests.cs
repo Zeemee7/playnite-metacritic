@@ -13,6 +13,8 @@ namespace MetacriticScore.Core.Tests
             Assert.True(parsed.IsRecognized);
             Assert.Equal(90, parsed.CriticScore);
             Assert.Equal(8.4, parsed.UserScore);
+            Assert.False(parsed.CriticScoreIsTbd);
+            Assert.False(parsed.UserScoreIsTbd);
         }
 
         [Fact]
@@ -32,6 +34,26 @@ namespace MetacriticScore.Core.Tests
             Assert.True(parsed.IsRecognized);
             Assert.Null(parsed.CriticScore);
             Assert.Null(parsed.UserScore);
+            Assert.True(parsed.CriticScoreIsTbd);
+            Assert.True(parsed.UserScoreIsTbd);
+        }
+
+        [Fact]
+        public void Parse_DetectsSingleTbdScoreWithoutMarkingTheOtherAsTbd()
+        {
+            const string html =
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
+                "<span data-testid=\"global-score-tbd\">tbd</span></div>" +
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
+                "<span data-testid=\"global-score-value\">8.1</span></div>";
+
+            var parsed = MetacriticPageParser.Parse(html);
+
+            Assert.True(parsed.IsRecognized);
+            Assert.Null(parsed.CriticScore);
+            Assert.True(parsed.CriticScoreIsTbd);
+            Assert.Equal(8.1, parsed.UserScore);
+            Assert.False(parsed.UserScoreIsTbd);
         }
 
         [Fact]
@@ -49,6 +71,8 @@ namespace MetacriticScore.Core.Tests
             Assert.True(parsed.IsRecognized);
             Assert.Null(parsed.CriticScore);
             Assert.Null(parsed.UserScore);
+            Assert.True(parsed.CriticScoreIsTbd);
+            Assert.True(parsed.UserScoreIsTbd);
         }
 
         [Fact]
@@ -89,6 +113,8 @@ namespace MetacriticScore.Core.Tests
             Assert.True(parsed.IsRecognized);
             Assert.Null(parsed.CriticScore);
             Assert.Null(parsed.UserScore);
+            Assert.False(parsed.CriticScoreIsTbd);
+            Assert.False(parsed.UserScoreIsTbd);
         }
 
         [Fact]

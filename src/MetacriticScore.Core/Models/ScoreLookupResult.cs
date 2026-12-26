@@ -23,6 +23,8 @@ namespace MetacriticScore.Core
             double? userScore,
             string? slug,
             bool fromCache,
+            bool criticScoreIsTbd,
+            bool userScoreIsTbd,
             string? message)
         {
             Outcome = outcome;
@@ -30,6 +32,8 @@ namespace MetacriticScore.Core
             UserScore = userScore;
             Slug = slug;
             FromCache = fromCache;
+            CriticScoreIsTbd = criticScoreIsTbd;
+            UserScoreIsTbd = userScoreIsTbd;
             Message = message;
         }
 
@@ -50,6 +54,21 @@ namespace MetacriticScore.Core
         /// </summary>
         public int? CommunityScore => NormalizeUserScore(UserScore);
 
+        /// <summary>
+        /// Gets a value indicating whether Metacritic explicitly reports the Metascore as "tbd".
+        /// </summary>
+        public bool CriticScoreIsTbd { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether Metacritic explicitly reports the User Score as "tbd".
+        /// </summary>
+        public bool UserScoreIsTbd { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether Metacritic explicitly reports the Community Score as "tbd".
+        /// </summary>
+        public bool CommunityScoreIsTbd => UserScoreIsTbd;
+
         public string? Slug { get; }
 
         /// <summary>
@@ -62,14 +81,28 @@ namespace MetacriticScore.Core
 
         public string? Message { get; }
 
-        public static ScoreLookupResult Found(int? criticScore, double? userScore, string slug, bool fromCache = false)
+        public static ScoreLookupResult Found(
+            int? criticScore,
+            double? userScore,
+            string slug,
+            bool fromCache = false,
+            bool criticScoreIsTbd = false,
+            bool userScoreIsTbd = false)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.Found, criticScore, userScore, slug, fromCache, null);
+            return new ScoreLookupResult(
+                ScoreLookupOutcome.Found,
+                criticScore,
+                userScore,
+                slug,
+                fromCache,
+                criticScoreIsTbd,
+                userScoreIsTbd,
+                null);
         }
 
         public static ScoreLookupResult NotFound(string? message = null, string? slug = null, bool fromCache = false)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.NotFound, null, null, slug, fromCache, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.NotFound, null, null, slug, fromCache, false, false, message);
         }
 
         public static ScoreLookupResult Disabled()
@@ -80,17 +113,19 @@ namespace MetacriticScore.Core
                 null,
                 null,
                 false,
+                false,
+                false,
                 "Online lookups are disabled.");
         }
 
         public static ScoreLookupResult Blocked(string message, string? slug = null)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.Blocked, null, null, slug, false, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.Blocked, null, null, slug, false, false, false, message);
         }
 
         public static ScoreLookupResult Error(string message, string? slug = null)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.Error, null, null, slug, false, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.Error, null, null, slug, false, false, false, message);
         }
 
         public static int? NormalizeUserScore(double? userScore)

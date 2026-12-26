@@ -123,7 +123,11 @@ namespace MetacriticScore.Core
                         return PageFetchResult.Error("Metacritic returned an unexpected page that could not be parsed.");
                     }
 
-                    return PageFetchResult.Found(parsed.CriticScore, parsed.UserScore);
+                    return PageFetchResult.Found(
+                        parsed.CriticScore,
+                        parsed.UserScore,
+                        parsed.CriticScoreIsTbd,
+                        parsed.UserScoreIsTbd);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

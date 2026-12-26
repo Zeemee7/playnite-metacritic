@@ -27,15 +27,15 @@ namespace MetacriticScore.Plugin.Adapters
             }
 
             var changed = false;
-            if (criticScore.HasValue && game.CriticScore != criticScore.Value)
+            if (game.CriticScore != criticScore)
             {
-                game.CriticScore = criticScore.Value;
+                game.CriticScore = criticScore;
                 changed = true;
             }
 
-            if (communityScore.HasValue && game.CommunityScore != communityScore.Value)
+            if (game.CommunityScore != communityScore)
             {
-                game.CommunityScore = communityScore.Value;
+                game.CommunityScore = communityScore;
                 changed = true;
             }
 

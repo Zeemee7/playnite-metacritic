@@ -17,13 +17,15 @@ namespace MetacriticScore.Core
             int? criticScore,
             double? userScore,
             bool criticScoreIsTbd = false,
-            bool userScoreIsTbd = false)
+            bool userScoreIsTbd = false,
+            string? platform = null)
         {
             IsRecognized = isRecognized;
             CriticScore = criticScore;
             UserScore = userScore;
             CriticScoreIsTbd = criticScoreIsTbd;
             UserScoreIsTbd = userScoreIsTbd;
+            Platform = platform;
         }
 
         /// <summary>
@@ -44,6 +46,11 @@ namespace MetacriticScore.Core
         /// Gets a value indicating whether Metacritic explicitly reports the User Score as "tbd".
         /// </summary>
         public bool UserScoreIsTbd { get; }
+
+        /// <summary>
+        /// Gets the Metacritic platform identifier shown by the page's platform selector, if present.
+        /// </summary>
+        public string? Platform { get; }
     }
 
     /// <summary>
@@ -62,6 +69,22 @@ namespace MetacriticScore.Core
         private static readonly Regex ProductScoreBlockPattern = new Regex(
             "data-testid\\s*=\\s*[\"']global-score-header[\"'][^>]*>\\s*(?<header>[^<]+?)\\s*<" +
             ".*?data-testid\\s*=\\s*[\"'](?<kind>global-score-value|global-score-tbd)[\"'][^>]*>\\s*(?<value>[^<]*?)\\s*<",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+
+        private static readonly Regex PlatformSelectorMarkerPattern = new Regex(
+            "data-testid\\s*=\\s*[\"']platform-selector[\"']",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex PlatformAttributePattern = new Regex(
+            "data-platform(?:-slug)?\\s*=\\s*[\"'](?<value>[^\"']+)[\"']",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex TitleAttributePattern = new Regex(
+            "title\\s*=\\s*[\"'](?<value>[^\"']+)[\"']",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex ReviewPlatformLinkPattern = new Regex(
+            "data-testid\\s*=\\s*[\"']global-score-review-count-link[\"'].{0,1500}?[?&]platform=(?<platform>[a-z0-9-]+)",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
         public static ParsedMetacriticPage Parse(string html)
@@ -173,7 +196,51 @@ namespace MetacriticScore.Core
                 domCriticScoreIsTbd ? null : domCriticScore ?? jsonLdCriticScore,
                 domUserScore,
                 domCriticScoreIsTbd,
-                domUserScoreIsTbd);
+                domUserScoreIsTbd,
+                ExtractPlatform(html));
+        }
+
+        private static string? ExtractPlatform(string html)
+        {
+            var marker = PlatformSelectorMarkerPattern.Match(html);
+            if (marker.Success)
+            {
+                var length = Math.Min(2500, html.Length - marker.Index);
+                var section = html.Substring(marker.Index, length);
+                var attributeMatch = PlatformAttributePattern.Match(section);
+                if (attributeMatch.Success)
+                {
+                    var platform = MetacriticPlatform.NormalizePagePlatformMarker(
+                        WebUtility.HtmlDecode(attributeMatch.Groups["value"].Value));
+                    if (platform != null)
+                    {
+                        return platform;
+                    }
+                }
+
+                var titleMatch = TitleAttributePattern.Match(section);
+                if (titleMatch.Success)
+                {
+                    var platform = MetacriticPlatform.NormalizePagePlatformMarker(
+                        WebUtility.HtmlDecode(titleMatch.Groups["value"].Value));
+                    if (platform != null)
+                    {
+                        return platform;
+                    }
+                }
+            }
+
+            var reviewLinkMatch = ReviewPlatformLinkPattern.Match(html);
+            if (reviewLinkMatch.Success)
+            {
+                var platform = MetacriticPlatform.NormalizePagePlatformMarker(reviewLinkMatch.Groups["platform"].Value);
+                if (platform != null)
+                {
+                    return platform;
+                }
+            }
+
+            return null;
         }
 
         private static bool TryParseDouble(string value, out double parsed)

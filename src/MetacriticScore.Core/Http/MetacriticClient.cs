@@ -51,6 +51,7 @@ namespace MetacriticScore.Core
 
         public async Task<PageFetchResult> FetchPageAsync(
             string slug,
+            string? platform,
             TimeSpan minimumRequestInterval,
             CancellationToken cancellationToken)
         {
@@ -59,8 +60,21 @@ namespace MetacriticScore.Core
                 return PageFetchResult.Error("Invalid Metacritic game slug.");
             }
 
+            string? normalizedPlatform = null;
+            if (!string.IsNullOrEmpty(platform))
+            {
+                normalizedPlatform = platform!.Trim().ToLowerInvariant();
+                if (!MetacriticPlatform.IsValidPlatformId(normalizedPlatform))
+                {
+                    return PageFetchResult.Error("Invalid Metacritic platform identifier.");
+                }
+            }
+
             var path = "/game/" + slug + "/";
-            var uri = new Uri(new Uri(MetacriticSlug.SiteBaseUrl), path);
+            var url = path + (normalizedPlatform == null
+                ? string.Empty
+                : "?platform=" + Uri.EscapeDataString(normalizedPlatform));
+            var uri = new Uri(new Uri(MetacriticSlug.SiteBaseUrl), url);
 
             RobotsTxtRules rules;
             try
@@ -116,11 +130,40 @@ namespace MetacriticScore.Core
                         return PageFetchResult.Error("Metacritic redirected the request to an unexpected host.");
                     }
 
+                    if (normalizedPlatform != null &&
+                        !MatchesRequestedPlatform(finalUri, normalizedPlatform))
+                    {
+                        log.Debug(
+                            $"Metacritic did not serve platform '{normalizedPlatform}' for '{slug}'; treating lookup as not found.");
+                        return PageFetchResult.NotFound();
+                    }
+
                     var html = await ReadBodyAsync(response, cancellationToken).ConfigureAwait(false);
                     var parsed = MetacriticPageParser.Parse(html);
                     if (!parsed.IsRecognized)
                     {
                         return PageFetchResult.Error("Metacritic returned an unexpected page that could not be parsed.");
+                    }
+
+                    if (normalizedPlatform != null)
+                    {
+                        if (parsed.Platform != null &&
+                            !string.Equals(parsed.Platform, normalizedPlatform, StringComparison.OrdinalIgnoreCase))
+                        {
+                            log.Debug(
+                                $"Metacritic served platform '{parsed.Platform}' instead of '{normalizedPlatform}' for '{slug}'; treating lookup as not found.");
+                            return PageFetchResult.NotFound();
+                        }
+
+                        if (!parsed.CriticScore.HasValue &&
+                            !parsed.UserScore.HasValue &&
+                            !parsed.CriticScoreIsTbd &&
+                            !parsed.UserScoreIsTbd)
+                        {
+                            log.Debug(
+                                $"Metacritic has no score data for platform '{normalizedPlatform}' on '{slug}'; treating lookup as not found.");
+                            return PageFetchResult.NotFound();
+                        }
                     }
 
                     return PageFetchResult.Found(
@@ -218,6 +261,17 @@ namespace MetacriticScore.Core
         {
             return string.Equals(host, "metacritic.com", StringComparison.OrdinalIgnoreCase) ||
                    host.EndsWith(".metacritic.com", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool MatchesRequestedPlatform(Uri? finalUri, string requestedPlatform)
+        {
+            if (finalUri == null)
+            {
+                return false;
+            }
+
+            return MetacriticSlug.TryExtractPlatformFromUrl(finalUri.AbsoluteUri, out var servedPlatform) &&
+                   string.Equals(servedPlatform, requestedPlatform, StringComparison.OrdinalIgnoreCase);
         }
 
         private HttpRequestMessage CreateRequest(Uri uri)

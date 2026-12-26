@@ -1,3 +1,5 @@
+> **Note:** [0020: Remove Metacritic links from all games](0020-remove-metacritic-links.md) intentionally lets the user remove these provenance-marker links in bulk; games without them again count as missing Metacritic scores.
+
 # 0014: Detect missing Metacritic scores by score presence and Metacritic link
 
 ## Context

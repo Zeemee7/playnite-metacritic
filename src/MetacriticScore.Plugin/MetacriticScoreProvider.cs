@@ -17,6 +17,7 @@ namespace MetacriticScore.Plugin
         private readonly PluginSettings settings;
         private readonly INotificationSink notifications;
         private readonly IPluginLog log;
+        private readonly Func<Game, IEnumerable<string>>? platformNameProvider;
         private ScoreLookupResult? lookup;
         private bool lookupAttempted;
 
@@ -25,13 +26,15 @@ namespace MetacriticScore.Plugin
             MetacriticScoreService scoreService,
             PluginSettings settings,
             INotificationSink notifications,
-            IPluginLog log)
+            IPluginLog log,
+            Func<Game, IEnumerable<string>>? platformNameProvider = null)
         {
             this.options = options ?? throw new ArgumentNullException(nameof(options));
             this.scoreService = scoreService ?? throw new ArgumentNullException(nameof(scoreService));
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
             this.notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
             this.log = log ?? throw new ArgumentNullException(nameof(log));
+            this.platformNameProvider = platformNameProvider;
         }
 
         public override List<MetadataField> AvailableFields => new List<MetadataField>
@@ -78,10 +81,14 @@ namespace MetacriticScore.Plugin
             try
             {
                 var game = options.GameData;
+                var platforms = platformNameProvider != null
+                    ? platformNameProvider(game)
+                    : game.Platforms?.Select(platform => platform.Name);
                 var target = new GameScoreTarget(
                     game.Id.ToString(),
                     game.Name ?? string.Empty,
-                    game.Links?.Select(link => link.Url));
+                    game.Links?.Select(link => link.Url),
+                    platforms: platforms);
 
                 var result = scoreService.LookupAsync(target, settings, cancellationToken).GetAwaiter().GetResult();
                 lookup = result;

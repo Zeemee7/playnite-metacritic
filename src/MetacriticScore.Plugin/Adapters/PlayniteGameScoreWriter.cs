@@ -71,6 +71,33 @@ namespace MetacriticScore.Plugin.Adapters
             return true;
         }
 
+        public bool RemoveMetacriticLinks(string gameId)
+        {
+            var game = FindGame(gameId);
+            if (game?.Links == null || game.Links.Count == 0)
+            {
+                return false;
+            }
+
+            var removed = false;
+            for (var index = game.Links.Count - 1; index >= 0; index--)
+            {
+                if (MetacriticSlug.TryExtractSlugFromUrl(game.Links[index]?.Url, out _))
+                {
+                    game.Links.RemoveAt(index);
+                    removed = true;
+                }
+            }
+
+            if (!removed)
+            {
+                return false;
+            }
+
+            Save(game);
+            return true;
+        }
+
         private Game? FindGame(string gameId)
         {
             if (!Guid.TryParse(gameId, out var id))

@@ -121,6 +121,14 @@ namespace MetacriticScore.Core.Tests
                 MetacriticSlug.GetGameUrl("baldurs-gate-3"));
         }
 
+        [Fact]
+        public void GetGameUrl_WithPlatform_IncludesPlatformQueryParameter()
+        {
+            Assert.Equal(
+                "https://www.metacritic.com/game/baldurs-gate-3/?platform=pc",
+                MetacriticSlug.GetGameUrl("baldurs-gate-3", "pc"));
+        }
+
         [Theory]
         [InlineData("")]
         [InlineData("Not A Slug")]
@@ -128,6 +136,51 @@ namespace MetacriticScore.Core.Tests
         public void GetGameUrl_RejectsInvalidSlug(string slug)
         {
             Assert.Throws<System.ArgumentException>(() => MetacriticSlug.GetGameUrl(slug));
+        }
+
+        [Theory]
+        [InlineData("PC")]
+        [InlineData("Not A Platform")]
+        [InlineData("../pc")]
+        public void GetGameUrl_RejectsInvalidPlatform(string platform)
+        {
+            Assert.Throws<System.ArgumentException>(() => MetacriticSlug.GetGameUrl("balatro", platform));
+        }
+
+        [Theory]
+        [InlineData("https://www.metacritic.com/game/balatro/?platform=pc", "balatro", "pc")]
+        [InlineData("https://www.metacritic.com/game/balatro/critic-reviews/?platform=playstation-5", "balatro", "playstation-5")]
+        [InlineData("https://www.metacritic.com/game/pc/balatro/", "balatro", "pc")]
+        [InlineData("https://www.metacritic.com/game/pc/balatro/critic-reviews/", "balatro", "pc")]
+        [InlineData("https://www.metacritic.com/game/balatro/", "balatro", null)]
+        public void TryParseGameLink_ExtractsSlugAndPlatform(
+            string url,
+            string expectedSlug,
+            string? expectedPlatform)
+        {
+            Assert.True(MetacriticSlug.TryParseGameLink(url, out var slug, out var platform));
+            Assert.Equal(expectedSlug, slug);
+            Assert.Equal(expectedPlatform, platform);
+        }
+
+        [Theory]
+        [InlineData("https://www.metacritic.com/game/balatro/?platform=pc", "pc")]
+        [InlineData("https://www.metacritic.com/game/pc/balatro/", "pc")]
+        [InlineData("https://www.metacritic.com/game/xbox-one/balatro/critic-reviews/", "xbox-one")]
+        public void TryExtractPlatformFromUrl_AcceptsExplicitPlatforms(string url, string expectedPlatform)
+        {
+            Assert.True(MetacriticSlug.TryExtractPlatformFromUrl(url, out var platform));
+            Assert.Equal(expectedPlatform, platform);
+        }
+
+        [Theory]
+        [InlineData("https://www.metacritic.com/game/balatro/")]
+        [InlineData("https://example.com/game/pc/balatro/")]
+        [InlineData("")]
+        [InlineData(null)]
+        public void TryExtractPlatformFromUrl_RejectsLinksWithoutExplicitPlatform(string? url)
+        {
+            Assert.False(MetacriticSlug.TryExtractPlatformFromUrl(url, out _));
         }
 
         [Fact]

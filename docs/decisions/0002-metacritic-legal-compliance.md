@@ -20,7 +20,7 @@ Metacritic is operated by Fandom. Fandom's Terms of Use prohibit unauthorized sc
 ## Decision
 Implement the last option with strict safeguards, and make the limitation explicit to users:
 - Online lookups are **disabled by default**. The user must explicitly enable them in the plugin settings after being shown a summary of Metacritic's terms and links to the Terms of Use and `robots.txt`.
-- The plugin requests only individual public `/game/<slug>/` HTML pages (plus `robots.txt` once per session). It never uses `/search`, sitemaps, review pages, user profiles or internal APIs.
+- The plugin requests only individual public `/game/<slug>/` HTML pages (with `?platform=<platform>` when a platform is selected, see 0019) plus `robots.txt` once per session. It never uses `/search`, sitemaps, review pages, user profiles or internal APIs.
 - It honors the selected group of Metacritic's `robots.txt` (longest-prefix matching, `Allow` wins ties, fail closed if `robots.txt` cannot be retrieved) and skips disallowed paths.
 - It sends an identifying `User-Agent` with the project URL, `Accept-Language: en-US`, and enforces a serialized minimum delay between requests (default 2 seconds, minimum 1 second).
 - It stops on HTTP 401/402/403/429 or cross-host redirects and does not retry, rotate identities, or bypass any access control.

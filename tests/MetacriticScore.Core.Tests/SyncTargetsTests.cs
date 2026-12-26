@@ -110,5 +110,51 @@ namespace MetacriticScore.Core.Tests
         {
             Assert.Throws<ArgumentNullException>(() => SyncTargets.HasNonMetacriticScores(null!));
         }
+
+        [Fact]
+        public void WithMetacriticLinks_SelectsCanonicalLegacyAndSubpageLinks()
+        {
+            var games = new[]
+            {
+                new GameScoreTarget(
+                    "canonical",
+                    "Canonical",
+                    new[] { "https://www.metacritic.com/game/canonical/?platform=pc" }),
+                new GameScoreTarget(
+                    "legacy",
+                    "Legacy",
+                    new[] { "https://www.metacritic.com/game/pc/legacy/" }),
+                new GameScoreTarget(
+                    "subpage",
+                    "Subpage",
+                    new[] { "https://www.metacritic.com/game/subpage/critic-reviews/?platform=playstation-5" }),
+                new GameScoreTarget("other", "Other", new[] { "https://example.com/game/other/" }),
+                new GameScoreTarget("no-links", "No Links")
+            };
+
+            var targets = SyncTargets.WithMetacriticLinks(games);
+
+            Assert.Equal(
+                new[] { "canonical", "legacy", "subpage" },
+                targets.Select(game => game.Id).ToArray());
+        }
+
+        [Fact]
+        public void WithMetacriticLinks_NullThrows()
+        {
+            Assert.Throws<ArgumentNullException>(() => SyncTargets.WithMetacriticLinks(null!));
+        }
+
+        [Fact]
+        public void FormatRemoveLinksConfirmationMessage_IncludesGameCountAndConsequence()
+        {
+            var message = SyncTargets.FormatRemoveLinksConfirmationMessage(12);
+
+            Assert.Contains("12", message);
+            Assert.Contains("Metacritic", message);
+            Assert.Contains("scores", message);
+            Assert.Contains("missing Metacritic scores", message);
+            Assert.Contains("?", message);
+        }
     }
 }

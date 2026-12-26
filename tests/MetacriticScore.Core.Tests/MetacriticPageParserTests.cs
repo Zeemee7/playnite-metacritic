@@ -140,5 +140,67 @@ namespace MetacriticScore.Core.Tests
             Assert.Null(parsed.CriticScore);
             Assert.Null(parsed.UserScore);
         }
+
+        [Theory]
+        [InlineData("PC", "pc")]
+        [InlineData("PlayStation 5", "playstation-5")]
+        [InlineData("Xbox Series X", "xbox-series-x")]
+        [InlineData("Nintendo Switch", "nintendo-switch")]
+        [InlineData("iOS (iPhone/iPad)", "ios-iphoneipad")]
+        public void Parse_ExtractsPlatformFromPlatformSelectorTitle(string title, string expectedPlatform)
+        {
+            var html =
+                ScoreBlock(90, 8.4) +
+                "<div data-testid=\"platform-selector\"><span title=\"" + title + "\"></span></div>";
+
+            var parsed = MetacriticPageParser.Parse(html);
+
+            Assert.True(parsed.IsRecognized);
+            Assert.Equal(expectedPlatform, parsed.Platform);
+        }
+
+        [Fact]
+        public void Parse_ExtractsPlatformFromPlatformSelectorDataAttribute()
+        {
+            var html =
+                ScoreBlock(90, 8.4) +
+                "<div data-testid=\"platform-selector\" data-platform-slug=\"xbox-series-x\"></div>";
+
+            var parsed = MetacriticPageParser.Parse(html);
+
+            Assert.Equal("xbox-series-x", parsed.Platform);
+        }
+
+        [Fact]
+        public void Parse_ExtractsPlatformFromReviewCountLinkWhenSelectorIsMissing()
+        {
+            var html =
+                ScoreBlock(90, 8.4) +
+                "<a data-testid=\"global-score-review-count-link\" href=\"/game/test/critic-reviews/?platform=nintendo-switch\">" +
+                "Based on 10 Critic Reviews</a>";
+
+            var parsed = MetacriticPageParser.Parse(html);
+
+            Assert.Equal("nintendo-switch", parsed.Platform);
+        }
+
+        [Fact]
+        public void Parse_ReturnsNullPlatformWhenPageHasNoPlatformMarker()
+        {
+            var parsed = MetacriticPageParser.Parse(TestData.LoadFixture("game-page.html"));
+
+            Assert.Null(parsed.Platform);
+        }
+
+        private static string ScoreBlock(int metascore, double userScore)
+        {
+            return
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">Metascore</div>" +
+                "<span data-testid=\"global-score-value\">" + metascore + "</span></div>" +
+                "<div data-testid=\"product-score\"><div data-testid=\"global-score-header\">User score</div>" +
+                "<span data-testid=\"global-score-value\">" +
+                userScore.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                "</span></div>";
+        }
     }
 }

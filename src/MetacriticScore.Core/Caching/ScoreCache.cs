@@ -27,12 +27,17 @@ namespace MetacriticScore.Core
             entries = new Dictionary<string, CachedEntry>(StringComparer.OrdinalIgnoreCase);
         }
 
-        public bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result)
+        public bool TryGet(
+            string slug,
+            string? platform,
+            DateTimeOffset now,
+            TimeSpan maxAge,
+            out ScoreLookupResult result)
         {
             lock (syncRoot)
             {
                 EnsureLoaded();
-                if (!entries.TryGetValue(slug, out var entry))
+                if (!entries.TryGetValue(BuildKey(slug, NormalizePlatform(platform)), out var entry))
                 {
                     result = null!;
                     return false;
@@ -51,13 +56,15 @@ namespace MetacriticScore.Core
                     entry.Slug ?? slug,
                     true,
                     entry.CriticScoreIsTbd,
-                    entry.UserScoreIsTbd);
+                    entry.UserScoreIsTbd,
+                    entry.Platform);
                 return true;
             }
         }
 
         public void Store(
             string slug,
+            string? platform,
             int? criticScore,
             double? userScore,
             DateTimeOffset now,
@@ -67,9 +74,11 @@ namespace MetacriticScore.Core
             lock (syncRoot)
             {
                 EnsureLoaded();
-                entries[slug] = new CachedEntry
+                var normalizedPlatform = NormalizePlatform(platform);
+                entries[BuildKey(slug, normalizedPlatform)] = new CachedEntry
                 {
                     Slug = slug,
+                    Platform = normalizedPlatform,
                     Found = true,
                     CriticScore = criticScore,
                     UserScore = userScore,
@@ -80,6 +89,16 @@ namespace MetacriticScore.Core
 
                 Save();
             }
+        }
+
+        private static string? NormalizePlatform(string? platform)
+        {
+            return string.IsNullOrEmpty(platform) ? null : platform!.ToLowerInvariant();
+        }
+
+        private static string BuildKey(string slug, string? platform)
+        {
+            return string.IsNullOrEmpty(platform) ? slug : slug + "\n" + platform;
         }
 
         private void EnsureLoaded()
@@ -106,9 +125,11 @@ namespace MetacriticScore.Core
                         foreach (var entry in file.Entries)
                         {
                             // Ignore legacy negative cache entries written by older plugin versions.
+                            // Existing entries without a platform remain platformless cache entries.
                             if (entry.Found && !string.IsNullOrEmpty(entry.Slug))
                             {
-                                entries[entry.Slug!] = entry;
+                                entry.Platform = NormalizePlatform(entry.Platform);
+                                entries[BuildKey(entry.Slug!, entry.Platform)] = entry;
                             }
                         }
                     }
@@ -165,6 +186,9 @@ namespace MetacriticScore.Core
         {
             [DataMember(Name = "slug")]
             public string? Slug { get; set; }
+
+            [DataMember(Name = "platform")]
+            public string? Platform { get; set; }
 
             [DataMember(Name = "found")]
             public bool Found { get; set; }

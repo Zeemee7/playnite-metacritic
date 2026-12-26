@@ -25,7 +25,8 @@ namespace MetacriticScore.Core
             bool fromCache,
             bool criticScoreIsTbd,
             bool userScoreIsTbd,
-            string? message)
+            string? message,
+            string? platform)
         {
             Outcome = outcome;
             CriticScore = criticScore;
@@ -35,6 +36,7 @@ namespace MetacriticScore.Core
             CriticScoreIsTbd = criticScoreIsTbd;
             UserScoreIsTbd = userScoreIsTbd;
             Message = message;
+            Platform = platform;
         }
 
         public ScoreLookupOutcome Outcome { get; }
@@ -79,10 +81,17 @@ namespace MetacriticScore.Core
         public string? Slug { get; }
 
         /// <summary>
-        /// Gets the canonical Metacritic page URL for the matched game, if a slug is known.
+        /// Gets the Metacritic platform identifier used for the lookup, or <c>null</c> when the
+        /// default platformless game page was used.
+        /// </summary>
+        public string? Platform { get; }
+
+        /// <summary>
+        /// Gets the canonical Metacritic page URL for the matched game, including the platform
+        /// query parameter when a platform was used, if a slug is known.
         /// </summary>
         public string? MetacriticUrl =>
-            string.IsNullOrEmpty(Slug) ? null : MetacriticSlug.GetGameUrl(Slug!);
+            string.IsNullOrEmpty(Slug) ? null : MetacriticSlug.GetGameUrl(Slug!, Platform);
 
         public bool FromCache { get; }
 
@@ -94,7 +103,8 @@ namespace MetacriticScore.Core
             string slug,
             bool fromCache = false,
             bool criticScoreIsTbd = false,
-            bool userScoreIsTbd = false)
+            bool userScoreIsTbd = false,
+            string? platform = null)
         {
             return new ScoreLookupResult(
                 ScoreLookupOutcome.Found,
@@ -104,12 +114,13 @@ namespace MetacriticScore.Core
                 fromCache,
                 criticScoreIsTbd,
                 userScoreIsTbd,
-                null);
+                null,
+                platform);
         }
 
         public static ScoreLookupResult NotFound(string? message = null, string? slug = null, bool fromCache = false)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.NotFound, null, null, slug, fromCache, false, false, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.NotFound, null, null, slug, fromCache, false, false, message, null);
         }
 
         public static ScoreLookupResult Disabled()
@@ -122,17 +133,18 @@ namespace MetacriticScore.Core
                 false,
                 false,
                 false,
-                "Online lookups are disabled.");
+                "Online lookups are disabled.",
+                null);
         }
 
         public static ScoreLookupResult Blocked(string message, string? slug = null)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.Blocked, null, null, slug, false, false, false, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.Blocked, null, null, slug, false, false, false, message, null);
         }
 
         public static ScoreLookupResult Error(string message, string? slug = null)
         {
-            return new ScoreLookupResult(ScoreLookupOutcome.Error, null, null, slug, false, false, false, message);
+            return new ScoreLookupResult(ScoreLookupOutcome.Error, null, null, slug, false, false, false, message, null);
         }
 
         public static int? NormalizeUserScore(double? userScore)

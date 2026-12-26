@@ -12,7 +12,19 @@
   2. If no match is found, try replace arabic numbers with roman numbers and vice-versa (e.g. "Spellforce 3" → `spellforce-iii`, "Quake II" → `quake-2`).
   3. If still no match is found, ignore common edition/version suffixes and trailing parentheticals (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
 - If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite. Existing scores are never cleared by a failed lookup (not found, blocked, or network error).
-- On a successful match that provides or clears at least one score, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links (if not already present). A match with no score data and no "tbd" adds no link.
+- On a successful match that provides or clears at least one score, the scores of the Playnite game are updated, and the canonical Metacritic game URL (including the platform parameter when a platform was used) is added to the game's links (if no Metacritic link is already present). A match with no score data and no "tbd" adds no link.
+
+## Platform selection
+- Metacritic scores are per platform. The plugin fetches the score for the platform the game belongs to instead of always using Metacritic's default game page score.
+- A built-in mapping table maps Playnite platform names (including common aliases and vendor groups, e.g. "Xbox Series X|S" → `xbox-series-x`) to Metacritic platform identifiers (e.g. "PC (Windows)" → `pc`, "PlayStation 5" → `playstation-5`, "Nintendo Switch" → `nintendo-switch`). No user configuration is required.
+- The platform is chosen in this order:
+  1. A platform explicitly specified in an attached Metacritic link takes precedence: either the current `?platform=<platform>` query parameter or the legacy `/game/<platform>/<slug>/` path. An attached Metacritic link without a platform does not prevent using the Playnite platform.
+  2. Otherwise, the first platform in Playnite's platform list for the game that has a mapping in the built-in table is used.
+  3. If neither applies (no platform, none mapped, or link without platform), the default Metacritic game page is requested without a platform parameter.
+- Platform-specific pages are requested as `https://www.metacritic.com/game/<slug>/?platform=<platform>`; the platformless fallback is `https://www.metacritic.com/game/<slug>/`. Legacy Metacritic link formats are accepted, including `?platform=...` on subpages such as `critic-reviews`.
+- If a platform was selected and Metacritic has no page or score for that platform, or serves/redirects to a different platform's page instead, the lookup is reported as "not found" and no other platform's score is used. Only the platformless fallback uses Metacritic's default page.
+- Scores are cached per slug and platform; the platformless default page has its own cache entry. Existing platformless cache entries apply only to platformless lookups.
+- Platform selection applies to every lookup path, including metadata downloads, single-game sync, filtered sync and missing-scores sync.
 - On a successful match, numeric Metacritic scores overwrite the existing Critic and Community scores unconditionally. If Metacritic reports "tbd" for one or both scores, the respective existing scores are cleared, regardless of where they came from. A score that Metacritic omits or returns unparseable keeps its existing value.
 - When Playnite requests metadata through the plugin's metadata provider, the plugin never clears scores itself; it returns no value for scores that are not found, "tbd", absent, or failed, so Playnite's provider priority determines whether another provider supplies a value. Only the explicit sync and clear actions change existing scores.
 - A score cleared because of "tbd" leaves the game counted as having a missing Metacritic score, so later missing-scores syncs check it again.
@@ -27,6 +39,7 @@
     - The scores are there, but they have not been fetched **from Metacritic**.
 - If the Metacritic score is about to be fetched for more than 50 games, the user is prompted (via dialog) to confirm it.
 - It is possible to clear critic and community score of all games where they have not been fetched from Metacritic.
+- It is possible to remove Metacritic links for all games.
 
 ## Playnite extension
 - It is a plugin, not a script (see the [Playnite extension introduction](https://api.playnite.link/docs/tutorials/extensions/intro.html) for a reasoning).

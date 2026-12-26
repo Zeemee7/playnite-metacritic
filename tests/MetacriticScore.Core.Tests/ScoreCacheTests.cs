@@ -32,11 +32,11 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("balatro", 90, 8.4, now);
+            cache.Store("balatro", null, 90, 8.4, now);
 
             var reloaded = new ScoreCache(cachePath, log);
 
-            Assert.True(reloaded.TryGet("BALATRO", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.True(reloaded.TryGet("BALATRO", null, now.AddDays(1), TimeSpan.FromDays(7), out var result));
             Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
             Assert.Equal(90, result.CriticScore);
             Assert.Equal(8.4, result.UserScore);
@@ -58,12 +58,12 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var cache = new ScoreCache(cachePath, log);
 
-            Assert.False(cache.TryGet("hello-neighbor", now.AddDays(1), TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("hello-neighbor", null, now.AddDays(1), TimeSpan.FromDays(7), out _));
 
-            cache.Store("hello-neighbor", 38, 5.5, now);
+            cache.Store("hello-neighbor", null, 38, 5.5, now);
 
             var reloaded = new ScoreCache(cachePath, log);
-            Assert.True(reloaded.TryGet("hello-neighbor", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.True(reloaded.TryGet("hello-neighbor", null, now.AddDays(1), TimeSpan.FromDays(7), out var result));
             Assert.Equal(38, result.CriticScore);
             Assert.Equal(5.5, result.UserScore);
         }
@@ -74,11 +74,11 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("balatro", null, 8.1, now, criticScoreIsTbd: true);
+            cache.Store("balatro", null, null, 8.1, now, criticScoreIsTbd: true);
 
             var reloaded = new ScoreCache(cachePath, log);
 
-            Assert.True(reloaded.TryGet("balatro", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.True(reloaded.TryGet("balatro", null, now.AddDays(1), TimeSpan.FromDays(7), out var result));
             Assert.True(result.CriticScoreIsTbd);
             Assert.False(result.UserScoreIsTbd);
             Assert.Null(result.CriticScore);
@@ -91,10 +91,10 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
             var cache = new ScoreCache(cachePath, log);
-            cache.Store("balatro", 90, 8.4, now);
+            cache.Store("balatro", null, 90, 8.4, now);
 
-            Assert.False(cache.TryGet("balatro", now.AddDays(8), TimeSpan.FromDays(7), out _));
-            Assert.False(cache.TryGet("balatro", now.AddSeconds(-1), TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("balatro", null, now.AddDays(8), TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("balatro", null, now.AddSeconds(-1), TimeSpan.FromDays(7), out _));
         }
 
         [Fact]
@@ -104,7 +104,7 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var cache = new ScoreCache(cachePath, log);
 
-            Assert.False(cache.TryGet("balatro", DateTimeOffset.UtcNow, TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("balatro", null, DateTimeOffset.UtcNow, TimeSpan.FromDays(7), out _));
             Assert.NotEmpty(log.WarnMessages);
         }
 
@@ -114,13 +114,86 @@ namespace MetacriticScore.Core.Tests
             var log = new FakeLog();
             var cache = new ScoreCache(cachePath, log);
             var now = DateTimeOffset.UtcNow;
-            cache.Store("balatro", 90, 8.4, now);
+            cache.Store("balatro", null, 90, 8.4, now);
 
             var content = await File.ReadAllTextAsync(cachePath);
 
             Assert.Contains("criticScore", content);
             Assert.DoesNotContain("<html", content, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("review", content, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void StoreAndReload_SeparatesEntriesBySlugAndPlatform()
+        {
+            var log = new FakeLog();
+            var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            var cache = new ScoreCache(cachePath, log);
+            cache.Store("balatro", "pc", 90, 8.4, now);
+            cache.Store("balatro", "playstation-5", 80, 7.5, now);
+            cache.Store("balatro", null, 70, 6.0, now);
+
+            var reloaded = new ScoreCache(cachePath, log);
+
+            Assert.True(reloaded.TryGet("balatro", "pc", now.AddDays(1), TimeSpan.FromDays(7), out var pc));
+            Assert.Equal("pc", pc.Platform);
+            Assert.Equal(84, pc.CommunityScore);
+            Assert.Equal("https://www.metacritic.com/game/balatro/?platform=pc", pc.MetacriticUrl);
+
+            Assert.True(
+                reloaded.TryGet("balatro", "playstation-5", now.AddDays(1), TimeSpan.FromDays(7), out var ps5));
+            Assert.Equal("playstation-5", ps5.Platform);
+            Assert.Equal(75, ps5.CommunityScore);
+            Assert.Equal(
+                "https://www.metacritic.com/game/balatro/?platform=playstation-5",
+                ps5.MetacriticUrl);
+
+            Assert.True(reloaded.TryGet("balatro", null, now.AddDays(1), TimeSpan.FromDays(7), out var platformless));
+            Assert.Null(platformless.Platform);
+            Assert.Equal(60, platformless.CommunityScore);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", platformless.MetacriticUrl);
+
+            Assert.False(
+                reloaded.TryGet("balatro", "xbox-series-x", now.AddDays(1), TimeSpan.FromDays(7), out _));
+        }
+
+        [Fact]
+        public void LegacyPlatformlessEntries_OnlyApplyToPlatformlessLookups()
+        {
+            var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            File.WriteAllText(
+                cachePath,
+                "{\"entries\":[{\"slug\":\"balatro\",\"found\":true,\"criticScore\":90,\"userScore\":8.4," +
+                "\"retrievedAtUtcTicks\":" +
+                now.UtcTicks +
+                "}]}");
+            var log = new FakeLog();
+            var cache = new ScoreCache(cachePath, log);
+
+            Assert.True(cache.TryGet("balatro", null, now.AddDays(1), TimeSpan.FromDays(7), out var platformless));
+            Assert.Equal(90, platformless.CriticScore);
+            Assert.Null(platformless.Platform);
+            Assert.False(cache.TryGet("balatro", "pc", now.AddDays(1), TimeSpan.FromDays(7), out _));
+
+            cache.Store("balatro", "pc", 80, 7.5, now);
+            var reloaded = new ScoreCache(cachePath, log);
+
+            Assert.True(reloaded.TryGet("balatro", null, now.AddDays(1), TimeSpan.FromDays(7), out var oldEntry));
+            Assert.Equal(90, oldEntry.CriticScore);
+            Assert.True(reloaded.TryGet("balatro", "pc", now.AddDays(1), TimeSpan.FromDays(7), out var pcEntry));
+            Assert.Equal(80, pcEntry.CriticScore);
+        }
+
+        [Fact]
+        public void Store_NormalizesPlatformKeyCase()
+        {
+            var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            var cache = new ScoreCache(cachePath, new FakeLog());
+            cache.Store("balatro", "PC", 90, 8.4, now);
+
+            Assert.True(cache.TryGet("balatro", "pc", now.AddDays(1), TimeSpan.FromDays(7), out var result));
+            Assert.Equal("pc", result.Platform);
+            Assert.Equal("https://www.metacritic.com/game/balatro/?platform=pc", result.MetacriticUrl);
         }
     }
 }

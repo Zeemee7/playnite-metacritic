@@ -1,3 +1,5 @@
+> **Amended by [0020: Remove Metacritic links from all games](0020-remove-metacritic-links.md):** adds a menu action and confirmation dialog for removing Metacritic links from all games.
+
 # 0006: Sync UX, status bar progress and bell notifications
 
 ## Context

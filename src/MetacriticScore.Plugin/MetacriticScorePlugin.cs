@@ -81,7 +81,8 @@ namespace MetacriticScore.Plugin
                 scoreService,
                 settingsViewModel.Settings,
                 notificationSink,
-                log);
+                log,
+                GetPlatformNames);
         }
 
         public override ISettings GetSettings(bool firstRunSettings)
@@ -131,6 +132,13 @@ namespace MetacriticScore.Plugin
                 Description = "Clear Critic and Community scores not fetched from Metacritic",
                 MenuSection = "@" + MenuSectionName,
                 Action = _ => StartClearNonMetacriticScores()
+            };
+
+            yield return new MainMenuItem
+            {
+                Description = "Remove Metacritic links from all games",
+                MenuSection = "@" + MenuSectionName,
+                Action = _ => StartRemoveMetacriticLinks()
             };
         }
 
@@ -185,14 +193,42 @@ namespace MetacriticScore.Plugin
             }
         }
 
-        private static GameScoreTarget ToTarget(Game game)
+        private GameScoreTarget ToTarget(Game game)
         {
             return new GameScoreTarget(
                 game.Id.ToString(),
                 game.Name ?? string.Empty,
                 game.Links?.Select(link => link.Url),
                 game.CriticScore,
-                game.CommunityScore);
+                game.CommunityScore,
+                GetPlatformNames(game));
+        }
+
+        private IEnumerable<string> GetPlatformNames(Game game)
+        {
+            if (game.Platforms != null && game.Platforms.Count > 0)
+            {
+                return game.Platforms
+                    .Where(platform => platform != null && !string.IsNullOrWhiteSpace(platform.Name))
+                    .Select(platform => platform.Name);
+            }
+
+            if (game.PlatformIds == null || game.PlatformIds.Count == 0)
+            {
+                return Enumerable.Empty<string>();
+            }
+
+            var names = new List<string>(game.PlatformIds.Count);
+            foreach (var platformId in game.PlatformIds)
+            {
+                var platform = PlayniteApi.Database.Platforms.Get(platformId);
+                if (platform != null && !string.IsNullOrWhiteSpace(platform.Name))
+                {
+                    names.Add(platform.Name);
+                }
+            }
+
+            return names;
         }
 
         private void StartSync(IEnumerable<Game> games)
@@ -344,6 +380,80 @@ namespace MetacriticScore.Plugin
             catch (Exception exception)
             {
                 log.Warn($"Could not show Metacritic score clearing confirmation dialog: {exception.Message}");
+                return false;
+            }
+        }
+
+        private void StartRemoveMetacriticLinks()
+        {
+            var targets = PlayniteApi.Database.Games
+                .Select(ToTarget)
+                .ToList();
+            var affectedCount = SyncTargets.WithMetacriticLinks(targets).Count;
+
+            if (affectedCount == 0)
+            {
+                notificationSink.Remove(LinkRemoveRunner.NotificationId);
+                notificationSink.Show(
+                    LinkRemoveRunner.NotificationId,
+                    LinkRemoveRunner.NoLinksMessage,
+                    NotificationSeverity.Info);
+                log.Info(LinkRemoveRunner.NoLinksMessage);
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref syncInProgress, 1, 0) != 0)
+            {
+                notificationSink.Show(
+                    ScoreSyncRunner.SyncNotificationId,
+                    "A Metacritic Score operation is already running.",
+                    NotificationSeverity.Info);
+                return;
+            }
+
+            if (!ConfirmRemoveLinks(affectedCount))
+            {
+                log.Info($"Removing Metacritic links from {affectedCount} games was cancelled by the user.");
+                Interlocked.Exchange(ref syncInProgress, 0);
+                return;
+            }
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var runner = new LinkRemoveRunner(scoreWriter, notificationSink, log);
+                    await runner.RunAsync(targets, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    log.Error(exception, "Removing Metacritic links failed unexpectedly.");
+                    notificationSink.Show(
+                        LinkRemoveRunner.NotificationId,
+                        $"Metacritic Score: Removing Metacritic links failed: {exception.Message}",
+                        NotificationSeverity.Error);
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref syncInProgress, 0);
+                }
+            });
+        }
+
+        private bool ConfirmRemoveLinks(int gameCount)
+        {
+            try
+            {
+                var result = PlayniteApi.Dialogs.ShowMessage(
+                    SyncTargets.FormatRemoveLinksConfirmationMessage(gameCount),
+                    "Metacritic Score",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                return result == MessageBoxResult.Yes;
+            }
+            catch (Exception exception)
+            {
+                log.Warn($"Could not show Metacritic link removal confirmation dialog: {exception.Message}");
                 return false;
             }
         }

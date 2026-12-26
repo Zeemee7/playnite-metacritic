@@ -57,21 +57,24 @@ namespace MetacriticScore.Core
             var now = clock();
             var maxAge = settings.GetCacheRetention();
             var interval = settings.GetRequestInterval();
+            var platform = MetacriticPlatform.ResolvePlatform(game);
             ScoreLookupResult? lastNotFound = null;
 
             foreach (var slug in candidates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (cache.TryGet(slug, now, maxAge, out var cached))
+                if (cache.TryGet(slug, platform, now, maxAge, out var cached))
                 {
-                    log.Debug($"Using cached Metacritic scores for '{game.Name}' ({slug}).");
+                    log.Debug(
+                        $"Using cached Metacritic scores for '{game.Name}' ({slug}, platform={platform ?? "default"}).");
                     return cached;
                 }
 
-                log.Debug($"Looking up Metacritic scores for '{game.Name}' at slug '{slug}'.");
+                log.Debug(
+                    $"Looking up Metacritic scores for '{game.Name}' at slug '{slug}' (platform={platform ?? "default"}).");
                 var page = await pageClient
-                    .FetchPageAsync(slug, interval, cancellationToken)
+                    .FetchPageAsync(slug, platform, interval, cancellationToken)
                     .ConfigureAwait(false);
 
                 switch (page.Outcome)
@@ -79,6 +82,7 @@ namespace MetacriticScore.Core
                     case PageFetchOutcome.Found:
                         cache.Store(
                             slug,
+                            platform,
                             page.CriticScore,
                             page.UserScore,
                             clock(),
@@ -90,7 +94,8 @@ namespace MetacriticScore.Core
                             slug,
                             false,
                             page.CriticScoreIsTbd,
-                            page.UserScoreIsTbd);
+                            page.UserScoreIsTbd,
+                            platform);
 
                     case PageFetchOutcome.NotFound:
                         lastNotFound = ScoreLookupResult.NotFound(slug: slug);

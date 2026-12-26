@@ -57,18 +57,31 @@ namespace MetacriticScore.Core
         /// Returns whether the game was changed.
         /// </summary>
         bool AddMetacriticLink(string gameId, string metacriticUrl);
+
+        /// <summary>
+        /// Removes all Metacritic links from the game while keeping other links.
+        /// Returns whether the game was changed.
+        /// </summary>
+        bool RemoveMetacriticLinks(string gameId);
     }
 
     public interface IScoreCache
     {
-        bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result);
+        bool TryGet(
+            string slug,
+            string? platform,
+            DateTimeOffset now,
+            TimeSpan maxAge,
+            out ScoreLookupResult result);
 
         /// <summary>
-        /// Stores the aggregate scores of a successful lookup, including whether each score was
-        /// reported as "tbd". Negative results are deliberately not cached.
+        /// Stores the aggregate scores of a successful lookup for a slug and optional platform,
+        /// including whether each score was reported as "tbd". Negative results are deliberately
+        /// not cached.
         /// </summary>
         void Store(
             string slug,
+            string? platform,
             int? criticScore,
             double? userScore,
             DateTimeOffset now,
@@ -78,7 +91,11 @@ namespace MetacriticScore.Core
 
     public interface IMetacriticPageClient
     {
-        Task<PageFetchResult> FetchPageAsync(string slug, TimeSpan minimumRequestInterval, CancellationToken cancellationToken);
+        Task<PageFetchResult> FetchPageAsync(
+            string slug,
+            string? platform,
+            TimeSpan minimumRequestInterval,
+            CancellationToken cancellationToken);
     }
 
     public enum PageFetchOutcome

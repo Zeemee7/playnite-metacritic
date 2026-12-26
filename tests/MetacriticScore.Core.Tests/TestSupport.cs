@@ -107,22 +107,35 @@ namespace MetacriticScore.Core.Tests
             new Dictionary<string, PageFetchResult>(StringComparer.OrdinalIgnoreCase);
 
         public List<string> RequestedSlugs { get; } = new List<string>();
+        public List<string?> RequestedPlatforms { get; } = new List<string?>();
         public List<TimeSpan> RequestedIntervals { get; } = new List<TimeSpan>();
         public PageFetchResult DefaultResult { get; set; } = PageFetchResult.NotFound();
 
-        public FakePageClient With(string slug, PageFetchResult result)
+        public FakePageClient With(string slug, PageFetchResult result, string? platform = null)
         {
-            results[slug] = result;
+            results[BuildKey(slug, platform)] = result;
             return this;
         }
 
-        public Task<PageFetchResult> FetchPageAsync(string slug, TimeSpan minimumRequestInterval, CancellationToken cancellationToken)
+        public Task<PageFetchResult> FetchPageAsync(
+            string slug,
+            string? platform,
+            TimeSpan minimumRequestInterval,
+            CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             RequestedSlugs.Add(slug);
+            RequestedPlatforms.Add(platform);
             RequestedIntervals.Add(minimumRequestInterval);
-            var result = results.TryGetValue(slug, out var configured) ? configured : DefaultResult;
+            var result = results.TryGetValue(BuildKey(slug, platform), out var configured)
+                ? configured
+                : DefaultResult;
             return Task.FromResult(result);
+        }
+
+        private static string BuildKey(string slug, string? platform)
+        {
+            return string.IsNullOrEmpty(platform) ? slug : slug + "\n" + platform;
         }
     }
 
@@ -194,6 +207,10 @@ namespace MetacriticScore.Core.Tests
 
         public int LinkCallCount { get; private set; }
 
+        public int RemoveLinkCallCount { get; private set; }
+
+        public List<string> RemovedLinkGameIds { get; } = new List<string>();
+
         public bool UpdateScores(string gameId, int? criticScore, int? communityScore)
         {
             UpdateCallCount++;
@@ -229,6 +246,13 @@ namespace MetacriticScore.Core.Tests
 
             Links[gameId] = metacriticUrl;
             return true;
+        }
+
+        public bool RemoveMetacriticLinks(string gameId)
+        {
+            RemoveLinkCallCount++;
+            RemovedLinkGameIds.Add(gameId);
+            return Links.Remove(gameId);
         }
     }
 

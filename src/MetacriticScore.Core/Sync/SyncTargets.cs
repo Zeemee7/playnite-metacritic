@@ -33,6 +33,13 @@ namespace MetacriticScore.Core
                    "This removes those scores from Playnite.";
         }
 
+        public static string FormatRemoveLinksConfirmationMessage(int gameCount)
+        {
+            return $"Remove Metacritic links from {gameCount} games? " +
+                   "This removes their Metacritic links while keeping other links and scores; " +
+                   "those games will count as missing Metacritic scores until synchronized again.";
+        }
+
         /// <summary>
         /// A game is missing Metacritic scores when either score is absent or when the game
         /// has no Metacritic link, which is the persisted marker of a successful Metacritic sync.
@@ -100,6 +107,16 @@ namespace MetacriticScore.Core
             }
 
             return game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link, out _));
+        }
+
+        public static IReadOnlyList<GameScoreTarget> WithMetacriticLinks(IEnumerable<GameScoreTarget> games)
+        {
+            if (games == null)
+            {
+                throw new ArgumentNullException(nameof(games));
+            }
+
+            return games.Where(HasMetacriticLink).ToList();
         }
     }
 }

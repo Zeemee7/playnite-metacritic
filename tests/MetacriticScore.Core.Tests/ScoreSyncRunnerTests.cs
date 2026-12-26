@@ -90,7 +90,20 @@ namespace MetacriticScore.Core.Tests
                 }
 
                 var slug = request.RequestUri.AbsolutePath.Trim('/').Split('/').Last();
-                if (pageResponses.TryGetValue(slug, out var response))
+                string? platform = null;
+                if (MetacriticSlug.TryParseGameLink(request.RequestUri.AbsoluteUri, out var parsedSlug, out var parsedPlatform))
+                {
+                    slug = parsedSlug;
+                    platform = parsedPlatform;
+                }
+
+                var key = platform == null ? slug : slug + "|" + platform;
+                if (pageResponses.TryGetValue(key, out var response))
+                {
+                    return response;
+                }
+
+                if (pageResponses.TryGetValue(slug, out response))
                 {
                     return response;
                 }
@@ -682,6 +695,146 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(1, summary.Fetched);
             Assert.Equal(0, summary.Updated);
             Assert.Contains("0 updated", notifications.Active[ScoreSyncRunner.SyncNotificationId].Message);
+        }
+
+        [Fact]
+        public async Task RunAsync_GameWithPlatform_FetchesPlatformPageAndSavesCanonicalPlatformLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro|pc"] = HttpResponses.Html(CreatePlatformPage(90, 8.4, "PC"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var game = new GameScoreTarget("id-1", "Balatro", platforms: new[] { "PC (Windows)" });
+
+            var summary = await runner.RunAsync(new[] { game }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal(0, summary.NotFound);
+            Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal("https://www.metacritic.com/game/balatro/?platform=pc", writer.Links["id-1"]);
+            var pageRequest = Assert.Single(env.Handler.PageRequests);
+            Assert.Equal("/game/balatro/", pageRequest.Uri.AbsolutePath);
+            Assert.Equal("?platform=pc", pageRequest.Uri.Query);
+
+            var secondSummary = await runner.RunAsync(new[] { game }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, secondSummary.Fetched);
+            Assert.Equal(0, secondSummary.Updated);
+            Assert.Single(env.Handler.PageRequests);
+        }
+
+        [Fact]
+        public async Task RunAsync_PlatformPageContentMismatch_ReportsNotFoundAndKeepsExistingScores()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro|pc"] = HttpResponses.Html(CreatePlatformPage(90, 8.4, "PlayStation 5"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (55, 44);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var game = new GameScoreTarget(
+                "id-1",
+                "Balatro",
+                criticScore: 55,
+                communityScore: 44,
+                platforms: new[] { "PC (Windows)" });
+
+            var summary = await runner.RunAsync(new[] { game }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, summary.NotFound);
+            Assert.Equal(0, summary.Fetched);
+            Assert.Equal(0, summary.Updated);
+            Assert.Equal(0, writer.UpdateCallCount);
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.Equal((55, 44), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.False(writer.Links.ContainsKey("id-1"));
+            var message = notifications.Active[ScoreSyncRunner.SyncNotificationId].Message;
+            Assert.Contains("1 not found", message);
+            Assert.Contains("Balatro", message);
+        }
+
+        [Fact]
+        public async Task MissingScoresScope_UsesGamePlatformForLookupAndCanonicalLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["other-source|xbox-series-x"] =
+                    HttpResponses.Html(CreatePlatformPage(77, 7.7, "Xbox Series X"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-2"] = (40, 50);
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var game = new GameScoreTarget(
+                "id-2",
+                "Other Source",
+                criticScore: 40,
+                communityScore: 50,
+                platforms: new[] { "Xbox Series X|S" });
+
+            var targets = SyncTargets.WithMissingScores(new[] { game });
+            var summary = await runner.RunAsync(targets, EnabledSettings(), CancellationToken.None);
+
+            Assert.Single(targets);
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal((77, 77), (writer.Scores["id-2"].Critic, writer.Scores["id-2"].Community));
+            Assert.Equal(
+                "https://www.metacritic.com/game/other-source/?platform=xbox-series-x",
+                writer.Links["id-2"]);
+            var pageRequest = Assert.Single(env.Handler.PageRequests);
+            Assert.Equal("?platform=xbox-series-x", pageRequest.Uri.Query);
+        }
+
+        [Fact]
+        public async Task RunAsync_AttachedLinkWithoutPlatform_UsesPlaynitePlatformAndKeepsExistingLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro|pc"] = HttpResponses.Html(CreatePlatformPage(90, 8.4, "PC"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var game = new GameScoreTarget(
+                "id-1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/balatro/" },
+                platforms: new[] { "PC (Windows)" });
+
+            var summary = await runner.RunAsync(new[] { game }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.False(writer.Links.ContainsKey("id-1"));
+            var pageRequest = Assert.Single(env.Handler.PageRequests);
+            Assert.Equal("?platform=pc", pageRequest.Uri.Query);
+        }
+
+        private static string CreatePlatformPage(int? metascore, double? userScore, string platformTitle)
+        {
+            return CreatePage(metascore, userScore)
+                .Replace(
+                    "<body>",
+                    "<body><div data-testid=\"platform-selector\"><span title=\"" +
+                    platformTitle +
+                    "\"></span></div>");
         }
     }
 }

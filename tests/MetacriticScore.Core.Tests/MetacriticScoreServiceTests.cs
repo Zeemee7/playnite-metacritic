@@ -84,7 +84,7 @@ namespace MetacriticScore.Core.Tests
             Assert.False(result.FromCache);
             Assert.Equal(new[] { "balatro" }, client.RequestedSlugs);
             Assert.Equal(TimeSpan.FromSeconds(2), client.RequestedIntervals[0]);
-            Assert.True(cache.TryGet("balatro", clock.Now, TimeSpan.FromDays(7), out var cached));
+            Assert.True(cache.TryGet("balatro", null, clock.Now, TimeSpan.FromDays(7), out var cached));
             Assert.Equal(90, cached.CriticScore);
         }
 
@@ -231,7 +231,7 @@ namespace MetacriticScore.Core.Tests
             var first = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
             Assert.Equal(ScoreLookupOutcome.NotFound, first.Outcome);
             Assert.Equal(new[] { "hello-neighbor" }, client.RequestedSlugs);
-            Assert.False(cache.TryGet("hello-neighbor", clock.Now, TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("hello-neighbor", null, clock.Now, TimeSpan.FromDays(7), out _));
 
             client.With("hello-neighbor", PageFetchResult.Found(38, 5.5));
             var second = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
@@ -310,7 +310,7 @@ namespace MetacriticScore.Core.Tests
 
             Assert.Equal(ScoreLookupOutcome.Blocked, result.Outcome);
             Assert.Equal("HTTP 429", result.Message);
-            Assert.False(cache.TryGet("balatro", clock.Now, TimeSpan.FromDays(7), out _));
+            Assert.False(cache.TryGet("balatro", null, clock.Now, TimeSpan.FromDays(7), out _));
         }
 
         [Fact]
@@ -343,6 +343,178 @@ namespace MetacriticScore.Core.Tests
 
             Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
             Assert.Empty(client.RequestedSlugs);
+        }
+
+        [Fact]
+        public async Task LookupAsync_GamePlatform_RequestsPlatformAndReturnsPlatformCanonicalUrl()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "pc");
+            var cache = CreateCache();
+            var service = CreateService(client, cache);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("pc", result.Platform);
+            Assert.Equal("https://www.metacritic.com/game/balatro/?platform=pc", result.MetacriticUrl);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+            Assert.True(cache.TryGet("balatro", "pc", clock.Now, TimeSpan.FromDays(7), out var cached));
+            Assert.Equal("pc", cached.Platform);
+            Assert.False(cache.TryGet("balatro", null, clock.Now, TimeSpan.FromDays(7), out _));
+        }
+
+        [Fact]
+        public async Task LookupAsync_LinkPlatformOverridesPlaynitePlatform()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "playstation-5");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/balatro/?platform=playstation-5" },
+                platforms: new[] { "PC (Windows)" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("playstation-5", result.Platform);
+            Assert.Equal(
+                "https://www.metacritic.com/game/balatro/?platform=playstation-5",
+                result.MetacriticUrl);
+            Assert.Equal(new[] { "playstation-5" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_LegacyLinkPlatformSelectsPlatformAndCanonicalUrl()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "pc");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/pc/balatro/" },
+                platforms: new[] { "PlayStation 5" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("pc", result.Platform);
+            Assert.Equal("https://www.metacritic.com/game/balatro/?platform=pc", result.MetacriticUrl);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_LinkWithoutPlatform_UsesPlaynitePlatform()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "xbox-series-x");
+            var service = CreateService(client);
+            var game = new GameScoreTarget(
+                "1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/balatro/" },
+                platforms: new[] { "Xbox Series X|S" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("xbox-series-x", result.Platform);
+            Assert.Equal(new[] { "xbox-series-x" }, client.RequestedPlatforms);
+            Assert.Equal(
+                "https://www.metacritic.com/game/balatro/?platform=xbox-series-x",
+                result.MetacriticUrl);
+        }
+
+        [Fact]
+        public async Task LookupAsync_UnmappedPlatforms_FallsBackToPlatformlessDefaultPage()
+        {
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4));
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "Unknown Platform" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Null(result.Platform);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", result.MetacriticUrl);
+            Assert.Equal(new string?[] { null }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_CacheIsSeparatedByPlatform()
+        {
+            var client = new FakePageClient()
+                .With("balatro", PageFetchResult.Found(90, 8.4), "pc")
+                .With("balatro", PageFetchResult.Found(80, 7.5), "playstation-5")
+                .With("balatro", PageFetchResult.Found(70, 6.0));
+            var service = CreateService(client);
+            var pcGame = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+            var ps5Game = new GameScoreTarget("2", "Balatro", platforms: new[] { "PlayStation 5" });
+            var defaultGame = new GameScoreTarget("3", "Balatro");
+
+            var pc = await service.LookupAsync(pcGame, EnabledSettings(), CancellationToken.None);
+            var pcCached = await service.LookupAsync(pcGame, EnabledSettings(), CancellationToken.None);
+            var ps5 = await service.LookupAsync(ps5Game, EnabledSettings(), CancellationToken.None);
+            var platformless = await service.LookupAsync(defaultGame, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(90, pc.CriticScore);
+            Assert.True(pcCached.FromCache);
+            Assert.Equal(90, pcCached.CriticScore);
+            Assert.Equal("pc", pcCached.Platform);
+            Assert.Equal(80, ps5.CriticScore);
+            Assert.Equal("playstation-5", ps5.Platform);
+            Assert.Equal(70, platformless.CriticScore);
+            Assert.Null(platformless.Platform);
+            Assert.Equal(new string?[] { "pc", "playstation-5", null }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_SelectedPlatformNotFound_DoesNotUseAnotherPlatformsScore()
+        {
+            var client = new FakePageClient()
+                .With("balatro", PageFetchResult.Found(70, 6.0))
+                .With("balatro", PageFetchResult.NotFound(), "playstation-5");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PlayStation 5" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.NotFound, result.Outcome);
+            Assert.Null(result.CriticScore);
+            Assert.Equal(new string?[] { "playstation-5" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_SelectedPlatform_TriesAlternateSlugWithSamePlatform()
+        {
+            var client = new FakePageClient()
+                .With("spellforce-3", PageFetchResult.NotFound(), "pc")
+                .With("spellforce-iii", PageFetchResult.Found(82, 8.1), "pc");
+            var service = CreateService(client);
+            var game = new GameScoreTarget("1", "Spellforce 3", platforms: new[] { "PC (Windows)" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal("spellforce-iii", result.Slug);
+            Assert.Equal("pc", result.Platform);
+            Assert.Equal(new string?[] { "pc", "pc" }, client.RequestedPlatforms);
+        }
+
+        [Fact]
+        public async Task LookupAsync_PlatformLookupIgnoresExistingPlatformlessCacheEntry()
+        {
+            var cache = CreateCache();
+            cache.Store("balatro", null, 70, 6.0, clock.Now);
+            var client = new FakePageClient().With("balatro", PageFetchResult.Found(90, 8.4), "pc");
+            var service = CreateService(client, cache);
+            var game = new GameScoreTarget("1", "Balatro", platforms: new[] { "PC (Windows)" });
+
+            var result = await service.LookupAsync(game, EnabledSettings(), CancellationToken.None);
+
+            Assert.False(result.FromCache);
+            Assert.Equal(90, result.CriticScore);
+            Assert.Equal(new[] { "pc" }, client.RequestedPlatforms);
         }
 
         [Theory]

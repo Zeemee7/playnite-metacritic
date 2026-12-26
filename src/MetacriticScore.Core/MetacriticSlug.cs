@@ -72,14 +72,25 @@ namespace MetacriticScore.Core
             @")\s*$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        public static string GetGameUrl(string slug)
+        public static string GetGameUrl(string slug, string? platform = null)
         {
             if (string.IsNullOrWhiteSpace(slug) || !ValidSlugPattern.IsMatch(slug))
             {
                 throw new ArgumentException("A valid Metacritic game slug is required.", nameof(slug));
             }
 
-            return SiteBaseUrl + "game/" + slug + "/";
+            var url = SiteBaseUrl + "game/" + slug + "/";
+            if (string.IsNullOrEmpty(platform))
+            {
+                return url;
+            }
+
+            if (!MetacriticPlatform.IsValidPlatformId(platform))
+            {
+                throw new ArgumentException("A valid Metacritic platform identifier is required.", nameof(platform));
+            }
+
+            return url + "?platform=" + Uri.EscapeDataString(platform!);
         }
 
         public static IReadOnlyList<string> GetCandidates(string? gameName, IEnumerable<string>? links = null)
@@ -334,9 +345,10 @@ namespace MetacriticScore.Core
             }
         }
 
-        public static bool TryExtractSlugFromUrl(string? url, out string slug)
+        public static bool TryParseGameLink(string? url, out string slug, out string? platform)
         {
             slug = string.Empty;
+            platform = null;
             if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
             {
                 return false;
@@ -362,6 +374,7 @@ namespace MetacriticScore.Core
             }
 
             string candidate;
+            string? platformFromPath = null;
             if (segments.Length >= 3 && IsGameSubPage(segments[2]))
             {
                 candidate = segments[1];
@@ -369,6 +382,7 @@ namespace MetacriticScore.Core
             else if (segments.Length >= 3)
             {
                 // Legacy URLs such as /game/pc/balatro/ contain the platform between "game" and the slug.
+                platformFromPath = NormalizePlatformToken(segments[1]);
                 candidate = segments[2];
             }
             else
@@ -383,7 +397,70 @@ namespace MetacriticScore.Core
             }
 
             slug = candidate;
+            platform = ExtractPlatformFromQuery(uri.Query) ?? platformFromPath;
             return true;
+        }
+
+        public static bool TryExtractSlugFromUrl(string? url, out string slug)
+        {
+            return TryParseGameLink(url, out slug, out _);
+        }
+
+        public static bool TryExtractPlatformFromUrl(string? url, out string platform)
+        {
+            platform = string.Empty;
+            if (TryParseGameLink(url, out _, out var parsedPlatform) && !string.IsNullOrEmpty(parsedPlatform))
+            {
+                platform = parsedPlatform!;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static string? ExtractPlatformFromQuery(string query)
+        {
+            if (string.IsNullOrEmpty(query))
+            {
+                return null;
+            }
+
+            var trimmed = query[0] == '?' ? query.Substring(1) : query;
+            foreach (var pair in trimmed.Split('&'))
+            {
+                if (pair.Length == 0)
+                {
+                    continue;
+                }
+
+                var separatorIndex = pair.IndexOf('=');
+                var key = separatorIndex >= 0 ? pair.Substring(0, separatorIndex) : pair;
+                var value = separatorIndex >= 0 ? pair.Substring(separatorIndex + 1) : string.Empty;
+                key = Uri.UnescapeDataString(key.Replace('+', ' ')).Trim();
+                if (!string.Equals(key, "platform", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var normalized = NormalizePlatformToken(value);
+                if (normalized != null)
+                {
+                    return normalized;
+                }
+            }
+
+            return null;
+        }
+
+        private static string? NormalizePlatformToken(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            var normalized = Uri.UnescapeDataString(value!.Replace('+', ' ')).Trim().ToLowerInvariant();
+            return MetacriticPlatform.IsValidPlatformId(normalized) ? normalized : null;
         }
 
         private static bool IsGameSubPage(string segment)

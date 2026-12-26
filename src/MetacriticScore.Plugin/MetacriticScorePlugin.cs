@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Controls;
 using MetacriticScore.Core;
 using MetacriticScore.Plugin.Adapters;
@@ -69,7 +70,8 @@ namespace MetacriticScore.Plugin
         public override List<MetadataField> SupportedFields { get; } = new List<MetadataField>
         {
             MetadataField.CriticScore,
-            MetadataField.CommunityScore
+            MetadataField.CommunityScore,
+            MetadataField.Links
         };
 
         public override OnDemandMetadataProvider GetMetadataProvider(MetadataRequestOptions options)
@@ -107,6 +109,21 @@ namespace MetacriticScore.Plugin
                 Description = "Sync Metacritic scores for all games",
                 MenuSection = "@" + MenuSectionName,
                 Action = _ => StartSync(PlayniteApi.Database.Games.ToList())
+            };
+
+            yield return new MainMenuItem
+            {
+                Description = "Sync Metacritic scores for games matching the current filter",
+                MenuSection = "@" + MenuSectionName,
+                Action = _ => StartSync(PlayniteApi.MainView.FilteredGames?.ToList() ?? new List<Game>())
+            };
+
+            yield return new MainMenuItem
+            {
+                Description = "Sync Metacritic scores for games with missing scores",
+                MenuSection = "@" + MenuSectionName,
+                Action = _ => StartSyncTargets(
+                    SyncTargets.WithMissingScores(PlayniteApi.Database.Games.Select(ToTarget)))
             };
         }
 
@@ -161,7 +178,25 @@ namespace MetacriticScore.Plugin
             }
         }
 
+        private static GameScoreTarget ToTarget(Game game)
+        {
+            return new GameScoreTarget(
+                game.Id.ToString(),
+                game.Name ?? string.Empty,
+                game.Links?.Select(link => link.Url),
+                game.CriticScore,
+                game.CommunityScore);
+        }
+
         private void StartSync(IEnumerable<Game> games)
+        {
+            StartSyncTargets(games
+                .Where(game => game != null)
+                .Select(ToTarget)
+                .ToList());
+        }
+
+        private void StartSyncTargets(IReadOnlyList<GameScoreTarget> targets)
         {
             var settings = settingsViewModel.Settings;
             if (!settings.OnlineLookupEnabled)
@@ -184,19 +219,18 @@ namespace MetacriticScore.Plugin
                 return;
             }
 
-            var targets = games
-                .Where(game => game != null)
-                .Select(game => new GameScoreTarget(
-                    game.Id.ToString(),
-                    game.Name ?? string.Empty,
-                    game.Links?.Select(link => link.Url)))
-                .ToList();
+            if (SyncTargets.RequiresConfirmation(targets.Count) && !ConfirmLargeSync(targets.Count))
+            {
+                log.Info($"Metacritic score synchronization for {targets.Count} games was cancelled by the user.");
+                Interlocked.Exchange(ref syncInProgress, 0);
+                return;
+            }
 
             Task.Run(async () =>
             {
                 try
                 {
-                    var runner = new ScoreSyncRunner(scoreService, scoreWriter, progress, notificationSink, log);
+                    var runner = new ScoreSyncRunner(scoreService, scoreWriter, progress, notificationSink, log, scoreWriter);
                     await runner.RunAsync(targets, settings, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception exception)
@@ -213,6 +247,24 @@ namespace MetacriticScore.Plugin
                     Interlocked.Exchange(ref syncInProgress, 0);
                 }
             });
+        }
+
+        private bool ConfirmLargeSync(int gameCount)
+        {
+            try
+            {
+                var result = PlayniteApi.Dialogs.ShowMessage(
+                    SyncTargets.FormatConfirmationMessage(gameCount),
+                    "Metacritic Score",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                return result == MessageBoxResult.Yes;
+            }
+            catch (Exception exception)
+            {
+                log.Warn($"Could not show Metacritic score confirmation dialog: {exception.Message}");
+                return false;
+            }
         }
     }
 }

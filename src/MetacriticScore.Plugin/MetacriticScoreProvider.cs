@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using MetacriticScore.Core;
+using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
 
 namespace MetacriticScore.Plugin
@@ -36,7 +37,8 @@ namespace MetacriticScore.Plugin
         public override List<MetadataField> AvailableFields => new List<MetadataField>
         {
             MetadataField.CriticScore,
-            MetadataField.CommunityScore
+            MetadataField.CommunityScore,
+            MetadataField.Links
         };
 
         public override int? GetCriticScore(GetMetadataFieldArgs args)
@@ -47,6 +49,20 @@ namespace MetacriticScore.Plugin
         public override int? GetCommunityScore(GetMetadataFieldArgs args)
         {
             return GetLookup(args.CancelToken).CommunityScore;
+        }
+
+        public override IEnumerable<Link> GetLinks(GetMetadataFieldArgs args)
+        {
+            var links = options.GameData?.Links?.ToList() ?? new List<Link>();
+            var result = GetLookup(args.CancelToken);
+            if (result.Outcome == ScoreLookupOutcome.Found &&
+                result.MetacriticUrl != null &&
+                !links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link.Url, out _)))
+            {
+                links.Add(new Link("Metacritic", result.MetacriticUrl));
+            }
+
+            return links;
         }
 
         private ScoreLookupResult GetLookup(CancellationToken cancellationToken)

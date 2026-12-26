@@ -69,6 +69,16 @@ namespace MetacriticScore.Core
             @")\s*$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        public static string GetGameUrl(string slug)
+        {
+            if (string.IsNullOrWhiteSpace(slug) || !ValidSlugPattern.IsMatch(slug))
+            {
+                throw new ArgumentException("A valid Metacritic game slug is required.", nameof(slug));
+            }
+
+            return SiteBaseUrl + "game/" + slug + "/";
+        }
+
         public static IReadOnlyList<string> GetCandidates(string? gameName, IEnumerable<string>? links = null)
         {
             var candidates = new List<string>();

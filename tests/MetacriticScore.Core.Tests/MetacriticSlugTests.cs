@@ -88,6 +88,23 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public void GetGameUrl_BuildsCanonicalMetacriticGameUrl()
+        {
+            Assert.Equal(
+                "https://www.metacritic.com/game/baldurs-gate-3/",
+                MetacriticSlug.GetGameUrl("baldurs-gate-3"));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("Not A Slug")]
+        [InlineData("../search")]
+        public void GetGameUrl_RejectsInvalidSlug(string slug)
+        {
+            Assert.Throws<System.ArgumentException>(() => MetacriticSlug.GetGameUrl(slug));
+        }
+
+        [Fact]
         public void GetCandidates_PrioritizesLinksAndDeduplicatesTitleSlug()
         {
             var candidates = MetacriticSlug.GetCandidates(

@@ -8,7 +8,15 @@
 
 ## Score matching
 - Games must be matched to their Metacritic game page: an attached Metacritic link on the Playnite game takes precedence; otherwise the page is derived from the game title, ignoring common edition/version suffixes and trailing parentheticals as fallback when the exact title slug does not exist (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
-- If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's Links in Playnite.
+- If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite.
+- On a successful match, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links.
+
+## User interface
+- It is possible to get Metacritic scores for
+  - a single game
+  - all games that match the current filter
+  - all games with missing metacritic scores
+- If the Metacritic score is about to be fetched for more than 50 games, the user is prompted (via dialog) to confirm it.
 
 ## Playnite extension
 - It is a plugin, not a script (see the [Playnite extension introduction](https://api.playnite.link/docs/tutorials/extensions/intro.html) for a reasoning).
@@ -18,7 +26,7 @@
 - All configuration for the extension can be made in the respective settings UI in Playnite (at the most common place a user would expect it).
 - The plugin writes logs for its actions in a way and to the place where it's usual for Playnite plugins.
 - If something requires the user's attention (e.g. missing configuration or errors), it's added as a message that shows under the "bell" icon in Playnite, as other plugins do.
-- The plugin does not show any dialogs or popups to display messages.
+- The plugin does not show any dialogs or popups to display informational messages.
 - During synchronization, the plugin shows the progress in Playnite's status bar (like "Fetched 120/3222 scores from Metacritic").
 
 ## Deployment

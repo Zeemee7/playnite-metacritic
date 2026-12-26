@@ -52,6 +52,12 @@ namespace MetacriticScore.Core
 
         public string? Slug { get; }
 
+        /// <summary>
+        /// Gets the canonical Metacritic page URL for the matched game, if a slug is known.
+        /// </summary>
+        public string? MetacriticUrl =>
+            string.IsNullOrEmpty(Slug) ? null : MetacriticSlug.GetGameUrl(Slug!);
+
         public bool FromCache { get; }
 
         public string? Message { get; }

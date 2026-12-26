@@ -182,12 +182,17 @@ namespace MetacriticScore.Core.Tests
         }
     }
 
-    internal sealed class InMemoryScoreWriter : IGameScoreWriter
+    internal sealed class InMemoryScoreWriter : IGameScoreWriter, IGameLinkWriter
     {
         public Dictionary<string, (int? Critic, int? Community)> Scores { get; } =
             new Dictionary<string, (int? Critic, int? Community)>();
 
+        public Dictionary<string, string> Links { get; } =
+            new Dictionary<string, string>();
+
         public int UpdateCallCount { get; private set; }
+
+        public int LinkCallCount { get; private set; }
 
         public bool UpdateScores(string gameId, int? criticScore, int? communityScore)
         {
@@ -212,6 +217,18 @@ namespace MetacriticScore.Core.Tests
             }
 
             return changed;
+        }
+
+        public bool AddMetacriticLink(string gameId, string metacriticUrl)
+        {
+            LinkCallCount++;
+            if (Links.ContainsKey(gameId))
+            {
+                return false;
+            }
+
+            Links[gameId] = metacriticUrl;
+            return true;
         }
     }
 

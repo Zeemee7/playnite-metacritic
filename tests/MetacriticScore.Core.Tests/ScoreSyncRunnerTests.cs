@@ -133,6 +133,9 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
             Assert.Equal((96, 89), (writer.Scores["id-2"].Critic, writer.Scores["id-2"].Community));
             Assert.False(writer.Scores.ContainsKey("id-3"));
+            Assert.Equal("https://www.metacritic.com/game/balatro/", writer.Links["id-1"]);
+            Assert.Equal("https://www.metacritic.com/game/baldurs-gate-3/", writer.Links["id-2"]);
+            Assert.False(writer.Links.ContainsKey("id-3"));
             Assert.Equal(new[] { 3 }, progress.StartedTotals);
             Assert.Equal(new[] { (1, 3), (2, 3), (3, 3) }, progress.Reports);
             Assert.Equal(
@@ -162,6 +165,7 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(2, secondSummary.Fetched);
             Assert.Equal(0, secondSummary.Updated);
             Assert.Equal(1, secondSummary.NotFound);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", writer.Links["id-1"]);
             // Successful lookups come from the cache; the "not found" game is checked again.
             Assert.Equal(4, env.Handler.PageRequests.Count());
             Assert.Equal(5, env.Handler.Requests.Count);
@@ -316,9 +320,57 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(1, summary.Updated);
             Assert.Equal(0, summary.NotFound);
             Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal("https://www.metacritic.com/game/hello-neighbor/", writer.Links["id-1"]);
             Assert.Equal(
                 new[] { "/game/hello-neighbor-alpha-version/", "/game/hello-neighbor/" },
                 env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
+        }
+
+        [Fact]
+        public async Task RunAsync_FoundPageWithoutScores_StillAddsMetacriticLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page-tbd.html"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Balatro") },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(0, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", writer.Links["id-1"]);
+        }
+
+        [Fact]
+        public async Task RunAsync_AlreadyAttachedMetacriticLink_DoesNotAddAnotherLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page.html"))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var game = new GameScoreTarget(
+                "id-1",
+                "Balatro",
+                new[] { "https://www.metacritic.com/game/balatro/" });
+
+            var summary = await runner.RunAsync(new[] { game }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal(0, writer.LinkCallCount);
+            Assert.False(writer.Links.ContainsKey("id-1"));
         }
 
         [Fact]
@@ -392,6 +444,7 @@ namespace MetacriticScore.Core.Tests
             var env = CreateEnvironment(pages);
             var writer = new InMemoryScoreWriter();
             writer.Scores["id-1"] = (90, 84);
+            writer.Links["id-1"] = "https://www.metacritic.com/game/balatro/";
             var progress = new RecordingProgress();
             var notifications = new FakeNotificationSink();
             var runner = CreateRunner(env.Service, writer, progress, notifications);

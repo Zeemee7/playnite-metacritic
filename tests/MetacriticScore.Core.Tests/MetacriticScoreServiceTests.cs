@@ -80,6 +80,7 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal(8.4, result.UserScore);
             Assert.Equal(84, result.CommunityScore);
             Assert.Equal("balatro", result.Slug);
+            Assert.Equal("https://www.metacritic.com/game/balatro/", result.MetacriticUrl);
             Assert.False(result.FromCache);
             Assert.Equal(new[] { "balatro" }, client.RequestedSlugs);
             Assert.Equal(TimeSpan.FromSeconds(2), client.RequestedIntervals[0]);

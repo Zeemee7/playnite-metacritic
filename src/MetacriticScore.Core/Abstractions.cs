@@ -49,6 +49,15 @@ namespace MetacriticScore.Core
         bool UpdateScores(string gameId, int? criticScore, int? communityScore);
     }
 
+    public interface IGameLinkWriter
+    {
+        /// <summary>
+        /// Adds the Metacritic game URL to the game's links unless it already has a Metacritic link.
+        /// Returns whether the game was changed.
+        /// </summary>
+        bool AddMetacriticLink(string gameId, string metacriticUrl);
+    }
+
     public interface IScoreCache
     {
         bool TryGet(string slug, DateTimeOffset now, TimeSpan maxAge, out ScoreLookupResult result);

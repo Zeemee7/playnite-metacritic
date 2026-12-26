@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -38,6 +39,7 @@ namespace MetacriticScore.Core
 
         private readonly MetacriticScoreService service;
         private readonly IGameScoreWriter writer;
+        private readonly IGameLinkWriter? linkWriter;
         private readonly ISyncProgress progress;
         private readonly INotificationSink notifications;
         private readonly IPluginLog log;
@@ -47,10 +49,12 @@ namespace MetacriticScore.Core
             IGameScoreWriter writer,
             ISyncProgress progress,
             INotificationSink notifications,
-            IPluginLog log)
+            IPluginLog log,
+            IGameLinkWriter? linkWriter = null)
         {
             this.service = service ?? throw new ArgumentNullException(nameof(service));
             this.writer = writer ?? throw new ArgumentNullException(nameof(writer));
+            this.linkWriter = linkWriter ?? writer as IGameLinkWriter;
             this.progress = progress ?? throw new ArgumentNullException(nameof(progress));
             this.notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
             this.log = log ?? throw new ArgumentNullException(nameof(log));
@@ -124,13 +128,29 @@ namespace MetacriticScore.Core
                     switch (result.Outcome)
                     {
                         case ScoreLookupOutcome.Found:
+                            var changed = false;
                             if (result.CriticScore.HasValue || result.CommunityScore.HasValue)
                             {
                                 summary.Fetched++;
                                 if (writer.UpdateScores(game.Id, result.CriticScore, result.CommunityScore))
                                 {
-                                    summary.Updated++;
+                                    changed = true;
                                 }
+                            }
+
+                            if (linkWriter != null &&
+                                result.MetacriticUrl != null &&
+                                !HasMetacriticLink(game))
+                            {
+                                if (linkWriter.AddMetacriticLink(game.Id, result.MetacriticUrl))
+                                {
+                                    changed = true;
+                                }
+                            }
+
+                            if (changed)
+                            {
+                                summary.Updated++;
                             }
 
                             log.Debug(
@@ -208,6 +228,11 @@ namespace MetacriticScore.Core
             }
 
             return summary;
+        }
+
+        private static bool HasMetacriticLink(GameScoreTarget game)
+        {
+            return game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link, out _));
         }
     }
 }

@@ -23,10 +23,15 @@ bash tests/release-script-test.sh
 3. Open Playnite settings → Add-ons → Extensions settings → Metadata providers → **Metacritic Score**.
 4. Read the Metacritic/Fandom notice, enable **Enable online lookups from Metacritic**, and adjust the request delay (default 2 seconds, minimum 1) and cache retention (default 7 days) if desired.
 5. Use one of:
-   - Playnite's metadata download with **Metacritic Score** selected as source for **Critic Score** and **Community Score**, or
-   - Extensions → Metacritic Score → **Sync Metacritic scores for all games**, or the game context menu → Metacritic Score → **Sync Metacritic scores** for selected games.
+   - Playnite's metadata download with **Metacritic Score** selected as source for **Critic Score**, **Community Score** and (optionally) **Links**, or
+   - Extensions → Metacritic Score → **Sync Metacritic scores for all games**,
+   - Extensions → Metacritic Score → **Sync Metacritic scores for games matching the current filter**,
+   - Extensions → Metacritic Score → **Sync Metacritic scores for games with missing scores**, or
+   - the game context menu → Metacritic Score → **Sync Metacritic scores** for a single selected game (or multiple selected games).
 
-Status bar progress appears as `Fetched 120/3222 scores from Metacritic`; messages and errors appear under the bell icon. Plugin logs are written through Playnite's `LogManager` like other plugins. Settings are stored in Playnite's plugin data directory (`config.json`); the cache of successfully found scores is `score-cache.json` in the same directory (not-found results are not cached, so they are rechecked on the next sync).
+If a sync is about to fetch scores for more than 50 games, Playnite asks for confirmation in a dialog first. Successful matches update the Critic and Community scores and add the canonical Metacritic game URL (`https://www.metacritic.com/game/<slug>/`) to the game's Links when it does not already have a Metacritic link.
+
+Status bar progress appears as `Fetched 120/3222 scores from Metacritic`; informational messages and errors appear under the bell icon. Plugin logs are written through Playnite's `LogManager` like other plugins. Settings are stored in Playnite's plugin data directory (`config.json`); the cache of successfully found scores is `score-cache.json` in the same directory (not-found results are not cached, so they are rechecked on the next sync).
 
 Game matching uses an existing Metacritic link on the game when present, otherwise a slug derived from the title. If the exact title slug does not exist, common edition/version suffixes and trailing parenthetical qualifiers are stripped as fallback candidates (for example, `Hello Neighbor Alpha Version` falls back to `hello-neighbor`). If a game is still not matched, the plugin reports it as not found in a bell notification, and you can resolve it by adding its Metacritic game URL to the game's Links in Playnite.
 

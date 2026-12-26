@@ -27,6 +27,11 @@ namespace MetacriticScore.Core
                    "This will contact Metacritic once per game and may take several minutes.";
         }
 
+        /// <summary>
+        /// A game is missing Metacritic scores when either score is absent or when the game
+        /// has no Metacritic link, which is the persisted marker of a successful Metacritic sync.
+        /// Scores on the Playnite game may have been set by another metadata source.
+        /// </summary>
         public static bool HasMissingScore(GameScoreTarget game)
         {
             if (game == null)
@@ -34,7 +39,12 @@ namespace MetacriticScore.Core
                 throw new ArgumentNullException(nameof(game));
             }
 
-            return !game.CriticScore.HasValue || !game.CommunityScore.HasValue;
+            if (!game.CriticScore.HasValue || !game.CommunityScore.HasValue)
+            {
+                return true;
+            }
+
+            return !game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link, out _));
         }
 
         public static IReadOnlyList<GameScoreTarget> WithMissingScores(IEnumerable<GameScoreTarget> games)

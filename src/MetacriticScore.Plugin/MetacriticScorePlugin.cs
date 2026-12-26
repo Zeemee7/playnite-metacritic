@@ -120,7 +120,7 @@ namespace MetacriticScore.Plugin
 
             yield return new MainMenuItem
             {
-                Description = "Sync Metacritic scores for games with missing scores",
+                Description = "Sync Metacritic scores for games with missing Metacritic scores",
                 MenuSection = "@" + MenuSectionName,
                 Action = _ => StartSyncTargets(
                     SyncTargets.WithMissingScores(PlayniteApi.Database.Games.Select(ToTarget)))

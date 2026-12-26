@@ -174,6 +174,47 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task MissingScoresScope_FetchesScoresNotFetchedFromMetacritic()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["balatro"] = HttpResponses.Html(TestData.LoadFixture("game-page.html")),
+                ["other-source"] = HttpResponses.Html(CreatePage(77, 7.7))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            writer.Scores["id-1"] = (90, 84);
+            writer.Links["id-1"] = "https://www.metacritic.com/game/balatro/";
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = new List<GameScoreTarget>
+            {
+                new GameScoreTarget(
+                    "id-1",
+                    "Balatro",
+                    new[] { "https://www.metacritic.com/game/balatro/" },
+                    criticScore: 90,
+                    communityScore: 84),
+                new GameScoreTarget("id-2", "Other Source", criticScore: 40, communityScore: 50)
+            };
+
+            var targets = SyncTargets.WithMissingScores(games);
+            var summary = await runner.RunAsync(targets, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(new[] { "id-2" }, targets.Select(game => game.Id).ToArray());
+            Assert.Equal(1, summary.Total);
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal((90, 84), writer.Scores["id-1"]);
+            Assert.Equal((77, 77), writer.Scores["id-2"]);
+            Assert.Equal("https://www.metacritic.com/game/other-source/", writer.Links["id-2"]);
+            Assert.Equal(
+                new[] { "/game/other-source/" },
+                env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
+        }
+
+        [Fact]
         public async Task RunAsync_AccessBlocked_StopsAndSurfacesErrorNotification()
         {
             var pages = new Dictionary<string, HttpResponseMessage>

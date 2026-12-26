@@ -35,21 +35,38 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
-        public void WithMissingScores_SelectsGamesMissingEitherScore()
+        public void WithMissingScores_SelectsGamesWithoutMetacriticSourcedCompleteScores()
         {
+            var metacriticLink = new[] { "https://www.metacritic.com/game/complete/" };
+            var legacyMetacriticLink = new[] { "https://www.metacritic.com/game/pc/legacy/" };
             var games = new[]
             {
-                new GameScoreTarget("complete", "Complete", criticScore: 90, communityScore: 84),
-                new GameScoreTarget("no-critic", "No Critic", criticScore: null, communityScore: 84),
-                new GameScoreTarget("no-community", "No Community", criticScore: 90, communityScore: null),
+                new GameScoreTarget("complete", "Complete", metacriticLink, criticScore: 90, communityScore: 84),
+                new GameScoreTarget("legacy", "Legacy", legacyMetacriticLink, criticScore: 90, communityScore: 84),
+                new GameScoreTarget("other-source", "Other Source", criticScore: 90, communityScore: 84),
+                new GameScoreTarget("no-critic", "No Critic", metacriticLink, criticScore: null, communityScore: 84),
+                new GameScoreTarget("no-community", "No Community", metacriticLink, criticScore: 90, communityScore: null),
                 new GameScoreTarget("no-scores", "No Scores")
             };
 
             var missing = SyncTargets.WithMissingScores(games);
 
             Assert.Equal(
-                new[] { "no-critic", "no-community", "no-scores" },
+                new[] { "other-source", "no-critic", "no-community", "no-scores" },
                 missing.Select(game => game.Id).ToArray());
+        }
+
+        [Fact]
+        public void HasMissingScore_CompleteScoresWithNonMetacriticLinkAreMissing()
+        {
+            var game = new GameScoreTarget(
+                "id",
+                "Game",
+                new[] { "https://example.com/game" },
+                criticScore: 90,
+                communityScore: 84);
+
+            Assert.True(SyncTargets.HasMissingScore(game));
         }
 
         [Fact]

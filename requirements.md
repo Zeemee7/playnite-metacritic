@@ -15,7 +15,7 @@
 - It is possible to get Metacritic scores for
   - a single game
   - all games that match the current filter
-  - all games with missing metacritic scores
+  - all games with missing metacritic scores (critic or user score not fetched **from Metacritic**)
 - If the Metacritic score is about to be fetched for more than 50 games, the user is prompted (via dialog) to confirm it.
 
 ## Playnite extension

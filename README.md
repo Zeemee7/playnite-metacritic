@@ -8,7 +8,7 @@ A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metas
 
 ## Features
 - Native Playnite metadata provider (`MetadataProvider`) for `CriticScore`, `CommunityScore` and `Links`.
-- Explicit **Sync Metacritic scores** actions for a single game/selected games, all games matching the current filter, games with missing scores, or all games, with status bar progress (`Fetched 120/3222 scores from Metacritic`).
+- Explicit **Sync Metacritic scores** actions for a single game/selected games, all games matching the current filter, games with missing Metacritic scores (including games whose scores came from another metadata source), or all games, with status bar progress (`Fetched 120/3222 scores from Metacritic`).
 - Confirmation dialog before syncing more than 50 games.
 - Successful matches update scores and add the canonical Metacritic game URL to the game's Links when no Metacritic link is present.
 - All configuration in Playnite's standard plugin settings UI: explicit legal opt-in (off by default), request interval, and cache retention.
@@ -17,7 +17,7 @@ A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metas
 - Unmatched games are reported as not found via bell notifications, with guidance to add the Metacritic game URL to the game's Links in Playnite.
 
 ## Install and use
-Download the latest `.pext` from the [GitHub Releases](https://github.com/Zeemee7/playnite-metacritic/releases) page and install it in Playnite 10. Then open Playnite settings → Add-ons → Extensions settings → Metadata providers → **Metacritic Score**, review the notice, and enable online lookups. Scores can be fetched through Playnite's metadata download or **Extensions → Metacritic Score** (all games, current filter, missing scores, or a single game via its context menu). See [docs/setup.md](docs/setup.md) for developer setup and detailed usage.
+Download the latest `.pext` from the [GitHub Releases](https://github.com/Zeemee7/playnite-metacritic/releases) page and install it in Playnite 10. Then open Playnite settings → Add-ons → Extensions settings → Metadata providers → **Metacritic Score**, review the notice, and enable online lookups. Scores can be fetched through Playnite's metadata download or **Extensions → Metacritic Score** (all games, current filter, missing Metacritic scores, or a single game via its context menu). See [docs/setup.md](docs/setup.md) for developer setup and detailed usage.
 
 ## Legal notice
 This project is not affiliated with or endorsed by Metacritic or Fandom. Metacritic is operated by Fandom, and its Terms of Use restrict automated access; online lookups are therefore disabled by default and require explicit user opt-in. Use the feature only for personal, non-commercial purposes where your usage complies with Metacritic's terms or where you have permission. The plugin only requests individual game pages for aggregate scores, respects `robots.txt`, and does not bypass access controls. See [docs/decisions/0002-metacritic-legal-compliance.md](docs/decisions/0002-metacritic-legal-compliance.md).

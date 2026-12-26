@@ -26,10 +26,10 @@ bash tests/release-script-test.sh
    - Playnite's metadata download with **Metacritic Score** selected as source for **Critic Score**, **Community Score** and (optionally) **Links**, or
    - Extensions → Metacritic Score → **Sync Metacritic scores for all games**,
    - Extensions → Metacritic Score → **Sync Metacritic scores for games matching the current filter**,
-   - Extensions → Metacritic Score → **Sync Metacritic scores for games with missing scores**, or
+   - Extensions → Metacritic Score → **Sync Metacritic scores for games with missing Metacritic scores**, or
    - the game context menu → Metacritic Score → **Sync Metacritic scores** for a single selected game (or multiple selected games).
 
-If a sync is about to fetch scores for more than 50 games, Playnite asks for confirmation in a dialog first. Successful matches update the Critic and Community scores and add the canonical Metacritic game URL (`https://www.metacritic.com/game/<slug>/`) to the game's Links when it does not already have a Metacritic link.
+If a sync is about to fetch scores for more than 50 games, Playnite asks for confirmation in a dialog first. Successful matches update the Critic and Community scores and add the canonical Metacritic game URL (`https://www.metacritic.com/game/<slug>/`) to the game's Links when it does not already have a Metacritic link. A game counts as missing Metacritic scores when either score is empty or when it has no Metacritic link; scores populated by another metadata source therefore remain eligible until a Metacritic sync succeeds.
 
 Status bar progress appears as `Fetched 120/3222 scores from Metacritic`; informational messages and errors appear under the bell icon. Plugin logs are written through Playnite's `LogManager` like other plugins. Settings are stored in Playnite's plugin data directory (`config.json`); the cache of successfully found scores is `score-cache.json` in the same directory (not-found results are not cached, so they are rechecked on the next sync).
 

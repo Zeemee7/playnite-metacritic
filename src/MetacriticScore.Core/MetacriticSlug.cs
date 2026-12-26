@@ -15,9 +15,12 @@ namespace MetacriticScore.Core
     {
         public const string SiteBaseUrl = "https://www.metacritic.com/";
         private const int MaxDerivedCandidates = 5;
+        private const int MinConvertibleNumber = 1;
+        private const int MaxConvertibleNumber = 50;
 
         private static readonly Regex ValidSlugPattern = new Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.Compiled);
         private static readonly Regex HyphenRunPattern = new Regex("-+", RegexOptions.Compiled);
+        private static readonly Regex RomanNumeralPattern = new Regex("^[ivxlcdm]+$", RegexOptions.Compiled);
         private static readonly Regex TrailingBracketPattern = new Regex(
             @"\s*[\(\[\{][^\)\]\}]*[\)\]\}]\s*$",
             RegexOptions.Compiled);
@@ -112,40 +115,201 @@ namespace MetacriticScore.Core
 
             var results = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            AddTitleVariants(results, seen, title!);
+            AddTitleStages(results, seen, title!);
 
             foreach (var variant in GetTrimmedTitleVariants(title!))
             {
-                AddTitleVariants(results, seen, variant);
                 if (results.Count >= MaxDerivedCandidates)
                 {
                     break;
                 }
-            }
 
-            if (results.Count > MaxDerivedCandidates)
-            {
-                results.RemoveRange(MaxDerivedCandidates, results.Count - MaxDerivedCandidates);
+                AddTitleStages(results, seen, variant);
             }
 
             return results;
         }
 
-        private static void AddTitleVariants(List<string> results, HashSet<string> seen, string title)
+        private static void AddTitleStages(List<string> results, HashSet<string> seen, string title)
         {
-            var withAnd = Normalize(title, true);
-            if (withAnd.Length > 0 && seen.Add(withAnd))
+            var normalizedVariants = GetNormalizedTitleVariants(title);
+            foreach (var slug in normalizedVariants)
             {
-                results.Add(withAnd);
+                AddDerivedCandidate(results, seen, slug);
+            }
+
+            foreach (var slug in normalizedVariants)
+            {
+                AddDerivedCandidate(results, seen, ConvertNumberTokens(slug));
+            }
+        }
+
+        private static IReadOnlyList<string> GetNormalizedTitleVariants(string title)
+        {
+            var variants = new List<string>(2);
+            var withAnd = Normalize(title, true);
+            if (withAnd.Length > 0)
+            {
+                variants.Add(withAnd);
             }
 
             if (title.IndexOf('&') >= 0)
             {
                 var withoutAnd = Normalize(title, false);
-                if (withoutAnd.Length > 0 && seen.Add(withoutAnd))
+                if (withoutAnd.Length > 0 && !string.Equals(withoutAnd, withAnd, StringComparison.OrdinalIgnoreCase))
                 {
-                    results.Add(withoutAnd);
+                    variants.Add(withoutAnd);
                 }
+            }
+
+            return variants;
+        }
+
+        private static void AddDerivedCandidate(List<string> results, HashSet<string> seen, string slug)
+        {
+            if (results.Count >= MaxDerivedCandidates)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(slug) && ValidSlugPattern.IsMatch(slug) && seen.Add(slug))
+            {
+                results.Add(slug);
+            }
+        }
+
+        private static string ConvertNumberTokens(string slug)
+        {
+            var tokens = slug.Split('-');
+            var changed = false;
+
+            for (var index = 0; index < tokens.Length; index++)
+            {
+                var token = tokens[index];
+                if (TryParseConvertibleArabicNumber(token, out var arabicValue))
+                {
+                    tokens[index] = ToRomanNumeral(arabicValue);
+                    changed = true;
+                }
+                else if (RomanNumeralPattern.IsMatch(token) && TryParseRomanNumeral(token, out var romanValue))
+                {
+                    tokens[index] = romanValue.ToString(CultureInfo.InvariantCulture);
+                    changed = true;
+                }
+            }
+
+            return changed ? string.Join("-", tokens) : slug;
+        }
+
+        private static bool TryParseConvertibleArabicNumber(string token, out int value)
+        {
+            value = 0;
+            if (token.Length == 0 || token[0] == '0')
+            {
+                return false;
+            }
+
+            foreach (var character in token)
+            {
+                if (character < '0' || character > '9')
+                {
+                    return false;
+                }
+            }
+
+            if (!int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+            {
+                value = 0;
+                return false;
+            }
+
+            if (value < MinConvertibleNumber || value > MaxConvertibleNumber)
+            {
+                value = 0;
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool TryParseRomanNumeral(string token, out int value)
+        {
+            value = 0;
+            var total = 0;
+            var previous = 0;
+
+            for (var index = token.Length - 1; index >= 0; index--)
+            {
+                var current = RomanDigitValue(token[index]);
+                if (current == 0)
+                {
+                    return false;
+                }
+
+                if (current < previous)
+                {
+                    total -= current;
+                }
+                else
+                {
+                    total += current;
+                    previous = current;
+                }
+            }
+
+            if (total < MinConvertibleNumber ||
+                total > MaxConvertibleNumber ||
+                !string.Equals(ToRomanNumeral(total), token, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            value = total;
+            return true;
+        }
+
+        private static int RomanDigitValue(char character)
+        {
+            switch (character)
+            {
+                case 'i':
+                    return 1;
+                case 'v':
+                    return 5;
+                case 'x':
+                    return 10;
+                case 'l':
+                    return 50;
+                case 'c':
+                    return 100;
+                case 'd':
+                    return 500;
+                case 'm':
+                    return 1000;
+                default:
+                    return 0;
+            }
+        }
+
+        private static string ToRomanNumeral(int value)
+        {
+            var builder = new StringBuilder(8);
+            AppendRomanNumeral(builder, ref value, 50, "l");
+            AppendRomanNumeral(builder, ref value, 40, "xl");
+            AppendRomanNumeral(builder, ref value, 10, "x");
+            AppendRomanNumeral(builder, ref value, 9, "ix");
+            AppendRomanNumeral(builder, ref value, 5, "v");
+            AppendRomanNumeral(builder, ref value, 4, "iv");
+            AppendRomanNumeral(builder, ref value, 1, "i");
+            return builder.ToString();
+        }
+
+        private static void AppendRomanNumeral(StringBuilder builder, ref int value, int amount, string numeral)
+        {
+            while (value >= amount)
+            {
+                builder.Append(numeral);
+                value -= amount;
             }
         }
 

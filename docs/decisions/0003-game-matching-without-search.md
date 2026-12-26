@@ -18,4 +18,4 @@ Playnite games need to be matched to a Metacritic game page. Metacritic's `/sear
   - Cons: ambiguous or localized titles may not be found; users can attach a Metacritic link to fix a mismatch.
 
 ## Decision
-Use existing Metacritic game links (supporting current and legacy URL shapes) first, then derive slug candidates from the title (an `&` title also tries the variant without `and`). After the exact title slug fails, also try edition-stripped fallback variants as described in 0010. Never call the search endpoint. If no candidate resolves, return "not found" and let the user add a Metacritic link to the game.
+Use existing Metacritic game links (supporting current and legacy URL shapes) first, then derive slug candidates from the title (an `&` title also tries the variant without `and`). After the exact title slug fails, first try arabic/roman numeral-converted variants as described in 0015, then edition-stripped fallback variants as described in 0010. Never call the search endpoint. If no candidate resolves, return "not found" and let the user add a Metacritic link to the game.

@@ -13,7 +13,7 @@ A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metas
 - Successful matches update scores and add the canonical Metacritic game URL to the game's Links when no Metacritic link is present.
 - All configuration in Playnite's standard plugin settings UI: explicit legal opt-in (off by default), request interval, and cache retention.
 - Logging via Playnite's logger; informational attention messages/errors via Playnite's bell notifications (no informational dialogs or pop-ups).
-- Consent- and policy-aware HTTP access: `robots.txt` enforcement, rate limiting, identifying user agent, stop-on-access-denial, minimal local cache of aggregate scores only, and game matching via existing Metacritic links or title-derived slugs with edition-suffix and trailing-parenthetical fallback (never Metacritic search).
+- Consent- and policy-aware HTTP access: `robots.txt` enforcement, rate limiting, identifying user agent, stop-on-access-denial, minimal local cache of aggregate scores only, and game matching via existing Metacritic links or title-derived slugs with arabic/roman numeral, edition-suffix and trailing-parenthetical fallbacks (never Metacritic search).
 - Unmatched games are reported as not found via bell notifications, with guidance to add the Metacritic game URL to the game's Links in Playnite.
 
 ## Install and use

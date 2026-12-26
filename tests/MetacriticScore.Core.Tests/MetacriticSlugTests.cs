@@ -42,10 +42,36 @@ namespace MetacriticScore.Core.Tests
 
         [Theory]
         [InlineData("Hello Neighbor Alpha Version", new[] { "hello-neighbor-alpha-version", "hello-neighbor" })]
-        [InlineData("Quake II (Original)", new[] { "quake-ii-original", "quake-ii" })]
+        [InlineData("Quake II (Original)", new[] { "quake-ii-original", "quake-2-original", "quake-ii", "quake-2" })]
         [InlineData("The Talos Principle: Gold Edition", new[] { "the-talos-principle-gold-edition", "the-talos-principle" })]
-        [InlineData("DOOM I Enhanced", new[] { "doom-i-enhanced", "doom-i" })]
+        [InlineData("DOOM I Enhanced", new[] { "doom-i-enhanced", "doom-1-enhanced", "doom-i", "doom-1" })]
+        [InlineData("Spellforce 3 Gold Edition", new[] { "spellforce-3-gold-edition", "spellforce-iii-gold-edition", "spellforce-3", "spellforce-iii" })]
         public void DeriveFromTitle_AddsEditionStrippedFallbackCandidates(string title, string[] expected)
+        {
+            Assert.Equal(expected, MetacriticSlug.DeriveFromTitle(title));
+        }
+
+        [Theory]
+        [InlineData("Spellforce 3", new[] { "spellforce-3", "spellforce-iii" })]
+        [InlineData("Quake II", new[] { "quake-ii", "quake-2" })]
+        [InlineData("Final Fantasy VII", new[] { "final-fantasy-vii", "final-fantasy-7" })]
+        [InlineData("Half-Life 2", new[] { "half-life-2", "half-life-ii" })]
+        [InlineData("Mega Man 11", new[] { "mega-man-11", "mega-man-xi" })]
+        [InlineData("Civilization XL", new[] { "civilization-xl", "civilization-40" })]
+        public void DeriveFromTitle_AddsArabicRomanFallbackAfterExactSlug(string title, string[] expected)
+        {
+            Assert.Equal(expected, MetacriticSlug.DeriveFromTitle(title));
+        }
+
+        [Theory]
+        [InlineData("Cyberpunk 2077", new[] { "cyberpunk-2077" })]
+        [InlineData("FIFA 50", new[] { "fifa-50", "fifa-l" })]
+        [InlineData("FIFA 51", new[] { "fifa-51" })]
+        [InlineData("Game 0", new[] { "game-0" })]
+        [InlineData("Game 007", new[] { "game-007" })]
+        [InlineData("Game IIII", new[] { "game-iiii" })]
+        [InlineData("Game Mix", new[] { "game-mix" })]
+        public void DeriveFromTitle_OnlyConvertsCanonicalNumbersInSupportedRange(string title, string[] expected)
         {
             Assert.Equal(expected, MetacriticSlug.DeriveFromTitle(title));
         }

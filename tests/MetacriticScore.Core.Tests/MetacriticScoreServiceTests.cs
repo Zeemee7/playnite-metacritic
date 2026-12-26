@@ -140,6 +140,46 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task LookupAsync_TitleWithArabicNumber_FallsBackToRomanSlug()
+        {
+            var client = new FakePageClient()
+                .With("spellforce-3", PageFetchResult.NotFound())
+                .With("spellforce-iii", PageFetchResult.Found(82, 8.1));
+            var service = CreateService(client);
+
+            var result = await service.LookupAsync(
+                new GameScoreTarget("1", "Spellforce 3"),
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal(82, result.CriticScore);
+            Assert.Equal(81, result.CommunityScore);
+            Assert.Equal("spellforce-iii", result.Slug);
+            Assert.Equal(new[] { "spellforce-3", "spellforce-iii" }, client.RequestedSlugs);
+        }
+
+        [Fact]
+        public async Task LookupAsync_TitleWithRomanNumber_FallsBackToArabicSlug()
+        {
+            var client = new FakePageClient()
+                .With("quake-ii", PageFetchResult.NotFound())
+                .With("quake-2", PageFetchResult.Found(79, 7.8));
+            var service = CreateService(client);
+
+            var result = await service.LookupAsync(
+                new GameScoreTarget("1", "Quake II"),
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(ScoreLookupOutcome.Found, result.Outcome);
+            Assert.Equal(79, result.CriticScore);
+            Assert.Equal(78, result.CommunityScore);
+            Assert.Equal("quake-2", result.Slug);
+            Assert.Equal(new[] { "quake-ii", "quake-2" }, client.RequestedSlugs);
+        }
+
+        [Fact]
         public async Task LookupAsync_EditionTitle_FallsBackToBaseGameSlug()
         {
             var client = new FakePageClient()

@@ -440,6 +440,34 @@ namespace MetacriticScore.Core.Tests
         }
 
         [Fact]
+        public async Task RunAsync_ResolvesGameViaNumberConversionFallbackAndSavesCanonicalLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["spellforce-iii"] = HttpResponses.Html(CreatePage(82, 8.1))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+
+            var summary = await runner.RunAsync(
+                new[] { new GameScoreTarget("id-1", "Spellforce 3") },
+                EnabledSettings(),
+                CancellationToken.None);
+
+            Assert.Equal(1, summary.Fetched);
+            Assert.Equal(1, summary.Updated);
+            Assert.Equal(0, summary.NotFound);
+            Assert.Equal((82, 81), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal("https://www.metacritic.com/game/spellforce-iii/", writer.Links["id-1"]);
+            Assert.Equal(
+                new[] { "/game/spellforce-3/", "/game/spellforce-iii/" },
+                env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
+        }
+
+        [Fact]
         public async Task RunAsync_NotFoundCanBeResolvedByAddingMetacriticLink()
         {
             var pages = new Dictionary<string, HttpResponseMessage>

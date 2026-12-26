@@ -7,7 +7,10 @@
 - Metacritic's legal framework and terms of use must be upheld and respected.
 
 ## Score matching
-- Games must be matched to their Metacritic game page: an attached Metacritic link on the Playnite game takes precedence; otherwise the page is derived from the game title, ignoring common edition/version suffixes and trailing parentheticals as fallback when the exact title slug does not exist (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
+- Games must be matched to their Metacritic game page: an attached Metacritic link on the Playnite game takes precedence; otherwise the page is derived from the game title:
+  1. The exact title slug is tried.
+  2. If no match is found, try replace arabic numbers with roman numbers and vice-versa (e.g. "Spellforce 3" → `spellforce-iii`, "Quake II" → `quake-2`).
+  3. If still no match is found, ignore common edition/version suffixes and trailing parentheticals (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
 - If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's links in Playnite.
 - On a successful match, the scores of the Playnite game are updated, and the Metacritic game URL is added to the game's links.
 

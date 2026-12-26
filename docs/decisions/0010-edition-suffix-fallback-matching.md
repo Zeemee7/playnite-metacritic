@@ -20,7 +20,7 @@ Deriving only the exact title slug caused these games to be reported as "not fou
   - Cons: a 404 on the exact slug costs one extra rate-limited request; stripping ambiguous qualifiers (e.g. a parenthetical year) could fall back to a base game page, though users can override with an attached Metacritic link.
 
 ## Decision
-Keep the exact normalized title slug(s) first, then try up to a small number of fallback slugs derived by repeatedly removing:
+Keep the exact normalized title slug(s) first (followed by the numeral-converted variants from 0015), then try up to a small number of fallback slugs derived by repeatedly removing:
 - trailing parenthetical/bracketed qualifiers such as `(Original)` or `(2023)`, and
 - known trailing edition/version phrases such as `Alpha Version`, `Beta`, `Enhanced`, `Gold Edition`, `Deluxe Edition`, `Remastered`, `Director's Cut`, etc.
 

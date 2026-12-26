@@ -20,31 +20,34 @@ namespace MetacriticScore.Plugin.Adapters
 
         public bool UpdateScores(string gameId, int? criticScore, int? communityScore)
         {
-            var game = FindGame(gameId);
-            if (game == null)
+            return RunOnUiThread(() =>
             {
-                return false;
-            }
+                var game = FindGame(gameId);
+                if (game == null)
+                {
+                    return false;
+                }
 
-            var changed = false;
-            if (game.CriticScore != criticScore)
-            {
-                game.CriticScore = criticScore;
-                changed = true;
-            }
+                var changed = false;
+                if (game.CriticScore != criticScore)
+                {
+                    game.CriticScore = criticScore;
+                    changed = true;
+                }
 
-            if (game.CommunityScore != communityScore)
-            {
-                game.CommunityScore = communityScore;
-                changed = true;
-            }
+                if (game.CommunityScore != communityScore)
+                {
+                    game.CommunityScore = communityScore;
+                    changed = true;
+                }
 
-            if (changed)
-            {
-                Save(game);
-            }
+                if (changed)
+                {
+                    Save(game);
+                }
 
-            return changed;
+                return changed;
+            });
         }
 
         public bool AddMetacriticLink(string gameId, string metacriticUrl)
@@ -54,48 +57,65 @@ namespace MetacriticScore.Plugin.Adapters
                 return false;
             }
 
-            var game = FindGame(gameId);
-            if (game == null)
+            return RunOnUiThread(() =>
             {
-                return false;
-            }
+                var game = FindGame(gameId);
+                if (game == null)
+                {
+                    return false;
+                }
 
-            if (game.Links != null && game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link.Url, out _)))
-            {
-                return false;
-            }
+                if (game.Links != null && game.Links.Any(link => MetacriticSlug.TryExtractSlugFromUrl(link.Url, out _)))
+                {
+                    return false;
+                }
 
-            game.Links = game.Links ?? new ObservableCollection<Link>();
-            game.Links.Add(new Link("Metacritic", metacriticUrl));
-            Save(game);
-            return true;
+                game.Links = game.Links ?? new ObservableCollection<Link>();
+                game.Links.Add(new Link("Metacritic", metacriticUrl));
+                Save(game);
+                return true;
+            });
         }
 
         public bool RemoveMetacriticLinks(string gameId)
         {
-            var game = FindGame(gameId);
-            if (game?.Links == null || game.Links.Count == 0)
+            return RunOnUiThread(() =>
             {
-                return false;
-            }
-
-            var removed = false;
-            for (var index = game.Links.Count - 1; index >= 0; index--)
-            {
-                if (MetacriticSlug.TryExtractSlugFromUrl(game.Links[index]?.Url, out _))
+                var game = FindGame(gameId);
+                if (game?.Links == null || game.Links.Count == 0)
                 {
-                    game.Links.RemoveAt(index);
-                    removed = true;
+                    return false;
                 }
-            }
 
-            if (!removed)
+                var removed = false;
+                for (var index = game.Links.Count - 1; index >= 0; index--)
+                {
+                    if (MetacriticSlug.TryExtractSlugFromUrl(game.Links[index]?.Url, out _))
+                    {
+                        game.Links.RemoveAt(index);
+                        removed = true;
+                    }
+                }
+
+                if (!removed)
+                {
+                    return false;
+                }
+
+                Save(game);
+                return true;
+            });
+        }
+
+        private bool RunOnUiThread(Func<bool> action)
+        {
+            var dispatcher = api.MainView?.UIDispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
             {
-                return false;
+                return action();
             }
 
-            Save(game);
-            return true;
+            return dispatcher.Invoke(action);
         }
 
         private Game? FindGame(string gameId)

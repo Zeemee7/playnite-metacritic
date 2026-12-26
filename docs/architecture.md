@@ -39,14 +39,15 @@ Playnite-independent, testable domain logic with no third-party runtime dependen
 - `MetacriticClient`: `HttpClient` wrapper with identifying user agent, `robots.txt` fetching/parsing (RFC 9309-style group selection and longest-match rules, fail closed), request throttling/serialization, response size limit, redirect host check, and stop-on-blocked-status handling.
 - `ScoreCache`: local JSON cache of successfully found aggregate scores and timestamps keyed by slug (`score-cache.json` in plugin user data). Negative ("not found") results are never cached, so transient 404s do not stick to a game.
 - `MetacriticScoreService`: consent check → candidate resolution → cache → page fetch → normalized `ScoreLookupResult`.
-- `ScoreSyncRunner`: iterates an explicit list of games, reports progress via `ISyncProgress`, writes scores via `IGameScoreWriter`, aggregates results, and emits completion/stop messages via `INotificationSink`.
+- `ScoreMessages`: shared notification text for unmatched games, including the hint to resolve them by adding the Metacritic game URL to the game's Links in Playnite.
+- `ScoreSyncRunner`: iterates an explicit list of games, reports progress via `ISyncProgress`, writes scores via `IGameScoreWriter`, aggregates results (including unmatched game names), and emits completion/stop messages via `INotificationSink`.
 
 ### Interfaces between layers
 `IMetacriticPageClient`, `IScoreCache`, `ISyncProgress`, `INotificationSink`, `IGameScoreWriter`, and `IPluginLog` keep Core free of Playnite/WPF types and allow fakes in tests.
 
 ## Key flows
 1. **Metadata download**: Playnite asks the provider for Critic Score/Community Score → Core checks consent, cache and rate limit → fetches/parses the Metacritic game page if needed → returns integer scores (User Score × 10, rounded).
-2. **Explicit synchronization**: menu action collects all or selected games → `ScoreSyncRunner` looks up each game sequentially → updates non-null scores in Playnite's database → status bar shows `Fetched {processed}/{total} scores from Metacritic` → bell notification reports completion or why synchronization stopped.
+2. **Explicit synchronization**: menu action collects all or selected games → `ScoreSyncRunner` looks up each game sequentially → updates non-null scores in Playnite's database → status bar shows `Fetched {processed}/{total} scores from Metacritic` → bell notification reports completion or why synchronization stopped, listing unmatched games with the link-resolution hint. Unmatched metadata-provider lookups also show a per-game bell notification.
 3. **Settings change**: Playnite settings window edits a clone; on confirm validation runs, `config.json` is saved in plugin user data, and the missing-configuration notification is updated/removed. `score-cache.json` is separate and managed automatically.
 4. **Release**: `scripts/release.sh` tags `main` with `YYYYMMDD.HHMMSS.0.0` and pushes; the release workflow tests, builds with the tag version, packages the `.pext`, writes checksums, and creates the GitHub release.
 

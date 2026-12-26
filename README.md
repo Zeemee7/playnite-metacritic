@@ -11,7 +11,8 @@ A Playnite 10 metadata extension that fetches **Critic Score** (Metacritic Metas
 - Explicit **Sync Metacritic scores** actions for all games or selected games, with status bar progress (`Fetched 120/3222 scores from Metacritic`).
 - All configuration in Playnite's standard plugin settings UI: explicit legal opt-in (off by default), request interval, and cache retention.
 - Logging via Playnite's logger; attention messages/errors via Playnite's bell notifications; no message dialogs or pop-ups.
-- Consent- and policy-aware HTTP access: `robots.txt` enforcement, rate limiting, identifying user agent, stop-on-access-denial, minimal local cache of aggregate scores only, and game matching via existing Metacritic links or derived slugs (never Metacritic search).
+- Consent- and policy-aware HTTP access: `robots.txt` enforcement, rate limiting, identifying user agent, stop-on-access-denial, minimal local cache of aggregate scores only, and game matching via existing Metacritic links or title-derived slugs with edition-suffix and trailing-parenthetical fallback (never Metacritic search).
+- Unmatched games are reported as not found via bell notifications, with guidance to add the Metacritic game URL to the game's Links in Playnite.
 
 ## Install and use
 Download the latest `.pext` from the [GitHub Releases](https://github.com/Zeemee7/playnite-metacritic/releases) page and install it in Playnite 10. Then open Playnite settings → Add-ons → Extensions settings → Metadata providers → **Metacritic Score**, review the notice, and enable online lookups. Scores can be fetched through Playnite's metadata download or **Extensions → Metacritic Score → Sync Metacritic scores for all games**. See [docs/setup.md](docs/setup.md) for developer setup and detailed usage.

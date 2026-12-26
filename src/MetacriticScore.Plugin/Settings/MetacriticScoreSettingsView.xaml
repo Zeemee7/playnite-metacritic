@@ -33,7 +33,7 @@
                      Width="120" HorizontalAlignment="Left" Margin="0,0,0,14" />
 
             <TextBlock TextWrapping="Wrap"
-                       Text="To fetch scores, edit the metadata download settings for Critic Score and Community Score and select 'Metacritic Score' as the source, or use Extensions &gt; Metacritic Score &gt; Sync Metacritic scores for all games (or the game context menu for selected games). Games with a Metacritic link in their Links are matched using that link; otherwise a Metacritic address is derived from the game title." />
+                       Text="To fetch scores, edit the metadata download settings for Critic Score and Community Score and select 'Metacritic Score' as the source, or use Extensions &gt; Metacritic Score &gt; Sync Metacritic scores for all games (or the game context menu for selected games). Games with a Metacritic link in their Links are matched using that link; otherwise a Metacritic address is derived from the game title, also trying common edition/version suffixes and trailing parentheticals when the exact title slug does not exist. If a game is still not found, add its Metacritic game URL to the game's Links in Playnite." />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

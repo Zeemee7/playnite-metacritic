@@ -6,6 +6,10 @@
 - The goal of the project is to provide a playnite metadata extension that fetches the "Critic Score" and "User Score" from [Metacritic](https://www.metacritic.com). Playnite's "Critic Score" is taken from Metacritic's "Metascore", and Playnite's "Community Score" is taken from Metacritic's "User Score".
 - Metacritic's legal framework and terms of use must be upheld and respected.
 
+## Score matching
+- Games must be matched to their Metacritic game page: an attached Metacritic link on the Playnite game takes precedence; otherwise the page is derived from the game title, ignoring common edition/version suffixes and trailing parentheticals as fallback when the exact title slug does not exist (e.g. "Hello Neighbor Alpha Version" → `hello-neighbor`, "Quake II (Original)" → `quake-ii`, "The Talos Principle: Gold Edition" → `the-talos-principle`).
+- If a game still cannot be matched, the plugin reports it as "not found" via the bell notification, and the user can resolve it by adding the Metacritic game URL to the game's Links in Playnite.
+
 ## Playnite extension
 - It is a plugin, not a script (see the [Playnite extension introduction](https://api.playnite.link/docs/tutorials/extensions/intro.html) for a reasoning).
 - The plugin's name is "Metacritic Score".

@@ -89,7 +89,11 @@ namespace MetacriticScore.Plugin
                         break;
 
                     case ScoreLookupOutcome.NotFound:
-                        log.Debug($"No Metacritic page found for '{game.Name}'.");
+                        log.Info($"No Metacritic page was found for '{game.Name}'.");
+                        notifications.Show(
+                            LookupNotificationId,
+                            ScoreMessages.FormatGameNotFound(game.Name ?? string.Empty),
+                            NotificationSeverity.Info);
                         break;
 
                     default:

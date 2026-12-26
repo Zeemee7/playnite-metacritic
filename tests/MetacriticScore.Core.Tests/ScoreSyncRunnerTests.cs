@@ -150,6 +150,9 @@ namespace MetacriticScore.Core.Tests
             Assert.Contains("fetched 2 of 3 scores", notification.Message);
             Assert.Contains("2 updated", notification.Message);
             Assert.Contains("1 not found", notification.Message);
+            Assert.Contains("Not found on Metacritic: Missing Game", notification.Message);
+            Assert.Contains(ScoreMessages.NotFoundResolutionHint, notification.Message);
+            Assert.Equal(new[] { "Missing Game" }, summary.NotFoundGames);
             Assert.Equal(3, clock.Delays.Count);
             Assert.All(clock.Delays, delay => Assert.Equal(TimeSpan.FromSeconds(2), delay));
 
@@ -315,6 +318,67 @@ namespace MetacriticScore.Core.Tests
             Assert.Equal((90, 84), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
             Assert.Equal(
                 new[] { "/game/hello-neighbor-alpha-version/", "/game/hello-neighbor/" },
+                env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
+        }
+
+        [Fact]
+        public async Task RunAsync_ManyNotFoundGames_ListsNamesInBellNotificationWithResolutionHint()
+        {
+            var env = CreateEnvironment(new Dictionary<string, HttpResponseMessage>());
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var games = Enumerable.Range(1, 7)
+                .Select(index => new GameScoreTarget($"id-{index}", $"Missing Game {index}"))
+                .ToList();
+
+            var summary = await runner.RunAsync(games, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(7, summary.NotFound);
+            Assert.Equal(7, summary.NotFoundGames.Count);
+            var message = notifications.Active[ScoreSyncRunner.SyncNotificationId].Message;
+            Assert.Contains("Missing Game 1", message);
+            Assert.Contains("Missing Game 5", message);
+            Assert.Contains("and 2 more", message);
+            Assert.DoesNotContain("Missing Game 6", message);
+            Assert.Contains(ScoreMessages.NotFoundResolutionHint, message);
+            Assert.Contains(log.InfoMessages, info => info.Contains("Missing Game 6"));
+        }
+
+        [Fact]
+        public async Task RunAsync_NotFoundCanBeResolvedByAddingMetacriticLink()
+        {
+            var pages = new Dictionary<string, HttpResponseMessage>
+            {
+                ["linked-slug"] = HttpResponses.Html(CreatePage(88, 8.8))
+            };
+            var env = CreateEnvironment(pages);
+            var writer = new InMemoryScoreWriter();
+            var progress = new RecordingProgress();
+            var notifications = new FakeNotificationSink();
+            var runner = CreateRunner(env.Service, writer, progress, notifications);
+            var unmatched = new GameScoreTarget("id-1", "Unmatched Title");
+
+            var first = await runner.RunAsync(new[] { unmatched }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(1, first.NotFound);
+            var notFoundMessage = notifications.Active[ScoreSyncRunner.SyncNotificationId].Message;
+            Assert.Contains("Unmatched Title", notFoundMessage);
+            Assert.Contains(ScoreMessages.NotFoundResolutionHint, notFoundMessage);
+
+            var linked = new GameScoreTarget(
+                "id-1",
+                "Unmatched Title",
+                new[] { "https://www.metacritic.com/game/linked-slug/" });
+            var second = await runner.RunAsync(new[] { linked }, EnabledSettings(), CancellationToken.None);
+
+            Assert.Equal(0, second.NotFound);
+            Assert.Equal(1, second.Fetched);
+            Assert.Equal(1, second.Updated);
+            Assert.Equal((88, 88), (writer.Scores["id-1"].Critic, writer.Scores["id-1"].Community));
+            Assert.Equal(
+                new[] { "/game/unmatched-title/", "/game/linked-slug/" },
                 env.Handler.PageRequests.Select(r => r.Uri.AbsolutePath).ToArray());
         }
 

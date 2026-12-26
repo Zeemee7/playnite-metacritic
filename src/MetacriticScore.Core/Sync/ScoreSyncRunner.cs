@@ -17,6 +17,8 @@ namespace MetacriticScore.Core
 
         public int NotFound { get; set; }
 
+        public List<string> NotFoundGames { get; } = new List<string>();
+
         public bool Stopped { get; set; }
 
         public string? ErrorMessage { get; set; }
@@ -138,6 +140,7 @@ namespace MetacriticScore.Core
 
                         case ScoreLookupOutcome.NotFound:
                             summary.NotFound++;
+                            summary.NotFoundGames.Add(game.Name);
                             log.Debug($"No Metacritic page found for '{game.Name}'.");
                             break;
 
@@ -176,9 +179,13 @@ namespace MetacriticScore.Core
             }
 
             notifications.Remove(SyncNotificationId);
+            var notFoundDetails = summary.NotFound > 0
+                ? " " + ScoreMessages.FormatNotFoundGames(summary.NotFoundGames)
+                : string.Empty;
+
             if (summary.Stopped)
             {
-                var message = $"Metacritic score synchronization stopped: {summary.ErrorMessage}";
+                var message = $"Metacritic score synchronization stopped: {summary.ErrorMessage}{notFoundDetails}";
                 log.Warn(message);
                 notifications.Show(
                     SyncNotificationId,
@@ -190,9 +197,14 @@ namespace MetacriticScore.Core
             {
                 var message =
                     $"Metacritic score synchronization finished: fetched {summary.Fetched} of {summary.Total} scores " +
-                    $"({summary.Updated} updated, {summary.NotFound} not found).";
+                    $"({summary.Updated} updated, {summary.NotFound} not found).{notFoundDetails}";
                 log.Info(message);
                 notifications.Show(SyncNotificationId, message, NotificationSeverity.Info);
+            }
+
+            if (summary.NotFoundGames.Count > 0)
+            {
+                log.Info($"Games not found on Metacritic: {string.Join(", ", summary.NotFoundGames)}.");
             }
 
             return summary;
